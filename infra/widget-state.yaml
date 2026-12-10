@@ -1,0 +1,85 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Durable state and silent refresh for the Alexa Waste Collection development skill.
+Parameters:
+  WidgetFunctionArn:
+    Type: String
+    Description: ARN of the existing widget Lambda in this account and region.
+  WidgetExecutionRoleName:
+    Type: String
+    Description: IAM role already used to execute the widget Lambda.
+  EnableRefresh:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+    Description: Enable only after WASTE_TABLE_NAME and the new widget are set up.
+Conditions:
+  RefreshEnabled: !Equals [!Ref EnableRefresh, 'true']
+Resources:
+  Profiles:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+      SSESpecification:
+        SSEEnabled: true
+  WidgetProfileAccess:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: !Sub '${AWS::StackName}-WidgetProfiles'
+      Roles: [!Ref WidgetExecutionRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:Scan, dynamodb:UpdateItem]
+            Resource: !GetAtt Profiles.Arn
+  SchedulerGroup:
+    Type: AWS::Scheduler::ScheduleGroup
+  SchedulerInvoke:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnEquals:
+                aws:SourceArn: !GetAtt SchedulerGroup.Arn
+      Policies:
+        - PolicyName: InvokeWidgetRefresh
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !Ref WidgetFunctionArn
+  WidgetRefresh:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      GroupName: !Ref SchedulerGroup
+      ScheduleExpression: rate(1 minute)
+      State: !If [RefreshEnabled, ENABLED, DISABLED]
+      FlexibleTimeWindow:
+        Mode: 'OFF'
+      Target:
+        Arn: !Ref WidgetFunctionArn
+        RoleArn: !GetAtt SchedulerInvoke.Arn
+        Input: '{"action":"refresh-waste-reminders"}'
+        RetryPolicy:
+          MaximumRetryAttempts: 0
+          MaximumEventAgeInSeconds: 60
+Outputs:
+  TableName:
+    Value: !Ref Profiles

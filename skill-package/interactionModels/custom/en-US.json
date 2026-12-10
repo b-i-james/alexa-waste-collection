@@ -20,6 +20,13 @@
           "samples": [
             "check the collection reminder"
           ]
+        },
+        {
+          "name": "ShowReminderIntent",
+          "samples": [
+            "show the trash reminder",
+            "display the pickup alert"
+          ]
         }
       ],
       "types": []

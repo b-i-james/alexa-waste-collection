@@ -1,0 +1,223 @@
+"""Household configuration, completion and widget delivery."""
+
+from collections import defaultdict
+from datetime import date, datetime, time, timedelta
+import json
+import logging
+from zoneinfo import ZoneInfo
+
+from backend import reminders, rotation, seattle
+
+ZONE = ZoneInfo("America/Los_Angeles")
+LOGGER = logging.getLogger(__name__)
+
+
+def paid(record, now, self_hosted=False):
+    return self_hosted or bool(
+        record.get("paidUntil") and datetime.fromisoformat(record["paidUntil"]) > now
+    )
+
+
+def next_pickup(profile, now):
+    local = now.astimezone(ZONE)
+    today = local.date()
+    earliest = today + timedelta(days=int(local.time() >= time(9)))
+    for row in profile.get("pickups", []):
+        pickup_date = date.fromisoformat(row["date"])
+        if pickup_date >= earliest:
+            return reminders.Pickup(
+                pickup_date, row["recycling"],
+                holiday_shift_days=int(row.get("holidayShiftDays") or 0),
+                holiday_name=row.get("holidayName"),
+            )
+    return None
+
+
+def widget_state(record, device_id, now, *, self_hosted=False):
+    profile = record.get("profile", {})
+    pickup = next_pickup(profile, now)
+    premium = paid(record, now, self_hosted)
+    completion_key = "household" if premium else device_id
+    completed = record.get("completedBy", {}).get(completion_key)
+    state = reminders.format_widget_state(
+        pickup, now=now, timezone=ZONE, tier="paid" if premium else "free",
+        custom_time=profile.get("alertTime", "09:00"),
+        days_before=int(profile.get("daysBefore", 1)),
+        completed_pickup_id=completed,
+    )
+    if pickup and premium and profile.get("choreNames"):
+        name = rotation.assignee(
+            pickup.actual_date, date.fromisoformat(profile["choreAnchor"]),
+            profile["choreNames"], holiday_shift_days=pickup.holiday_shift_days or 0,
+        )
+        if name:
+            state["choreName"] = name
+    return state
+
+
+def calendar_fields(schedule, now):
+    rows = []
+    for pickup in schedule.pickups:
+        row = {"date": pickup.date.isoformat(), "recycling": pickup.recycling}
+        if pickup.holiday_shift_days:
+            row["holidayShiftDays"] = pickup.holiday_shift_days
+            if pickup.holiday_name:
+                row["holidayName"] = pickup.holiday_name
+        rows.append(row)
+    return {
+        "premCode": schedule.prem_code,
+        "pickups": sorted(rows, key=lambda row: row["date"]),
+        "calendarCheckedAt": now.isoformat(),
+    }
+
+
+class WasteService:
+    def __init__(self, store, send_state, *, self_hosted=False, lookup=seattle.get_collections):
+        self.store = store
+        self.send_state = send_state
+        self.self_hosted = self_hosted
+        self.lookup = lookup
+
+    def change(self, user_id, transform):
+        for _ in range(3):
+            current = self.store.get(user_id)
+            updated = transform(current)
+            if updated == current or self.store.put(current, updated):
+                return
+        raise RuntimeError("The setting changed in another session. Try again.")
+
+    def register(self, user_id, device_id, installed):
+        def update(current):
+            devices = set(current.get("devices", []))
+            if installed:
+                devices.add(device_id)
+            else:
+                devices.discard(device_id)
+            result = current | {"devices": sorted(devices)}
+            for field in ("delivered", "completedBy"):
+                if not installed and device_id in current.get(field, {}):
+                    result[field] = {key: value for key, value in current[field].items() if key != device_id}
+            return result
+
+        self.change(user_id, update)
+
+    def set_entitlement(self, user_id, paid_until):
+        self.change(user_id, lambda record: record | {"paidUntil": paid_until})
+
+    def mark_done(self, user_id, device_id, pickup_id, now):
+        def update(current):
+            if device_id not in current.get("devices", []):
+                return current
+            state = widget_state(current, device_id, now, self_hosted=self.self_hosted)
+            if state.get("pickupId") != pickup_id or state["status"] != "active":
+                return current
+            key = "household" if paid(current, now, self.self_hosted) else device_id
+            return current | {"completedBy": current.get("completedBy", {}) | {key: pickup_id}}
+
+        self.change(user_id, update)
+
+    def save_address(self, user_id, address, now):
+        if not isinstance(address, str) or not 5 <= len(address.strip()) <= 160:
+            raise ValueError("Enter a Seattle street address.")
+        schedule = self.lookup(address=address.strip())
+        calendar = calendar_fields(schedule, now)
+        if not calendar["pickups"]:
+            raise ValueError("No trash collection schedule was found.")
+        def update(current):
+            profile = current.get("profile", {})
+            changed_address = profile.get("premCode") != calendar["premCode"]
+            reset = {"completedBy": {}, "delivered": {}} if changed_address else {}
+            return current | {"profile": profile | calendar} | reset
+
+        self.change(user_id, update)
+
+    def save_preferences(self, user_id, alert_time, days_before, roster, now):
+        valid_time = isinstance(alert_time, str) and len(alert_time) == 5
+        if not valid_time or days_before not in ("1", "2", "3"):
+            raise ValueError("Use a 24-hour time (HH:MM) and 1, 2, or 3 days.")
+        try:
+            parsed_time = time.fromisoformat(alert_time)
+        except ValueError:
+            raise ValueError("Use a 24-hour time such as 08:00.") from None
+        if parsed_time.isoformat(timespec="minutes") != alert_time:
+            raise ValueError("Use a 24-hour time such as 08:00.")
+        names = list(rotation.parse_roster(roster))
+
+        def update(current):
+            if not paid(current, now, self.self_hosted):
+                raise ValueError("Custom times and chore rotation require the paid plan.")
+            profile = current.get("profile", {})
+            anchor = profile.get("choreAnchor")
+            if not anchor or names != profile.get("choreNames"):
+                upcoming = next_pickup(profile, now)
+                start = now.astimezone(ZONE).date()
+                if upcoming:
+                    start = upcoming.actual_date - timedelta(days=upcoming.holiday_shift_days or 0)
+                anchor = start.isoformat()
+            return current | {"profile": profile | {
+                "alertTime": alert_time, "daysBefore": int(days_before),
+                "choreNames": names, "choreAnchor": anchor,
+            }}
+
+        self.change(user_id, update)
+
+    def clear_settings(self, user_id):
+        def update(current):
+            keep = ("userId", "revision", "devices", "paidUntil")
+            return {key: current[key] for key in keep if key in current}
+
+        self.change(user_id, update)
+
+    def settings(self, user_id, device_id, now, notice=""):
+        record = self.store.get(user_id)
+        profile = record.get("profile", {})
+        premium = paid(record, now, self.self_hosted)
+        fields = {
+            "premium": premium, "notice": notice,
+            "alertTime": profile.get("alertTime", "09:00"),
+            "daysBefore": str(profile.get("daysBefore", 1)),
+            "roster": ", ".join(profile.get("choreNames", [])) if premium else "",
+        }
+        return fields | widget_state(record, device_id, now, self_hosted=self.self_hosted)
+
+    def tick(self, now):
+        if not self.store.acquire_tick(int(now.timestamp())):
+            return
+        for current in self.store.users():
+            profile = current.get("profile", {})
+            if not current.get("devices"):
+                continue
+            if not profile.get("premCode"):
+                self.deliver(current, now)
+                continue
+            last_check = datetime.fromisoformat(profile["calendarCheckedAt"])
+            if now - last_check >= timedelta(hours=6):
+                try:
+                    refreshed = calendar_fields(self.lookup(prem_code=profile["premCode"]), now)
+                except seattle.SeattleProviderError:
+                    LOGGER.warning("Seattle schedule refresh failed.")
+                else:
+                    updated = current | {"profile": profile | refreshed}
+                    if not self.store.put(current, updated):
+                        continue
+                    current = self.store.get(current["userId"])
+            self.deliver(current, now)
+
+    def deliver(self, current, now):
+        batches = defaultdict(list)
+        delivered = current.get("delivered", {}).copy()
+        for device_id in current["devices"]:
+            state = widget_state(current, device_id, now, self_hosted=self.self_hosted)
+            serialized = json.dumps(state, sort_keys=True)
+            if delivered.get(device_id) != serialized:
+                batches[serialized].append(device_id)
+        for payload, devices in batches.items():
+            for start in range(0, len(devices), 20):
+                try:
+                    successful = self.send_state(devices[start:start + 20], json.loads(payload))
+                except (OSError, ValueError, KeyError):
+                    LOGGER.warning("Alexa widget delivery failed.")
+                    continue
+                delivered.update(dict.fromkeys(successful, payload))
+        if delivered != current.get("delivered", {}):
+            self.store.put(current, current | {"delivered": delivered})

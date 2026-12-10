@@ -1,4 +1,6 @@
-# Test the widget on an Echo Show
+# Test the original widget prototype on an Echo Show
+
+These manual test states apply when `WASTE_TABLE_NAME` is unset. For the registered-device and scheduled pickup version, see [pickup settings and device acceptance](next-pickup.md).
 
 ## Create a development skill
 

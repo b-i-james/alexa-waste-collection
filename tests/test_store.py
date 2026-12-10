@@ -33,6 +33,14 @@ class FakeTable:
         self.items[item["userId"]] = deepcopy(item)
         return {}
 
+    def update_item(self, **kwargs):
+        self.calls.append(kwargs)
+        key = kwargs["Key"]["userId"]
+        values = kwargs["ExpressionAttributeValues"]
+        if self.items.get(key, {}).get("leaseUntil", 0) > values[":now"]:
+            raise ServiceError("ConditionalCheckFailedException")
+        self.items[key] = {"leaseUntil": values[":lease"]}
+
     def scan(self, **kwargs):
         self.calls.append(kwargs)
         if not kwargs.get("ExclusiveStartKey"):
@@ -68,6 +76,11 @@ class StoreTests(unittest.TestCase):
         self.table.error = ServiceError("ThrottlingException")
         with self.assertRaises(ServiceError):
             self.store.put({"userId": "a", "revision": 0}, {"userId": "a"})
+
+    def test_lease_blocks_overlapping_refreshes(self):
+        self.assertTrue(self.store.acquire_tick(100))
+        self.assertFalse(self.store.acquire_tick(154))
+        self.assertTrue(self.store.acquire_tick(155))
 
     def test_scan_all_pages_with_consistent_reads(self):
         self.assertEqual(list(self.store.users()), [{"userId": "a", "revision": Decimal(1)}, {"userId": "b", "revision": Decimal(2)}])

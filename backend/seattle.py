@@ -69,7 +69,10 @@ def _resolve_prem_code(address: str, *, opener):
     matches = _required(result, "address")
     if not isinstance(matches, list) or not matches:
         raise ValueError("address not found")
-    code = _required(matches[0], "premCode")
+    codes = {_required(match, "premCode") for match in matches}
+    if len(codes) != 1:
+        raise ValueError("ambiguous address")
+    code, = codes
     if not isinstance(code, str) or not code:
         raise ValueError("invalid premises code")
     return code

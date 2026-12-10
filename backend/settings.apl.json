@@ -1,0 +1,285 @@
+{
+  "type": "APL",
+  "version": "1.9",
+  "theme": "dark",
+  "layouts": {
+    "Action": {
+      "parameters": [
+        "label",
+        "eventArguments"
+      ],
+      "item": {
+        "type": "TouchWrapper",
+        "height": "48dp",
+        "accessibilityLabel": "${label}",
+        "role": "button",
+        "onPress": {
+          "type": "SendEvent",
+          "arguments": "${eventArguments}"
+        },
+        "item": {
+          "type": "Frame",
+          "backgroundColor": "#29455C",
+          "borderRadius": "8dp",
+          "height": "100%",
+          "item": {
+            "type": "Text",
+            "height": "100%",
+            "paddingLeft": "16dp",
+            "textAlignVertical": "center",
+            "text": "${label}",
+            "color": "#FFFFFF",
+            "fontSize": "19dp"
+          }
+        }
+      }
+    },
+    "Field": {
+      "parameters": [
+        "label",
+        "initial",
+        "limit",
+        "field",
+        "draft"
+      ],
+      "item": {
+        "type": "Container",
+        "items": [
+          {
+            "type": "Text",
+            "text": "${label}",
+            "fontSize": "18dp"
+          },
+          {
+            "type": "EditText",
+            "text": "${initial}",
+            "height": "48dp",
+            "width": "100%",
+            "maxLength": "${limit}",
+            "accessibilityLabel": "${label}",
+            "onTextChange": {
+              "type": "SetValue",
+              "componentId": "${draft}",
+              "property": "${field}",
+              "value": "${event.source.text}"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "mainTemplate": {
+    "parameters": [
+      "settings"
+    ],
+    "items": [
+      {
+        "type": "Frame",
+        "width": "100%",
+        "height": "100%",
+        "backgroundColor": "${settings.alertOnly ? '#7A1F12' : '#182C3B'}",
+        "item": {
+          "type": "ScrollView",
+          "width": "100%",
+          "height": "100%",
+          "item": {
+            "type": "Container",
+            "id": "settingsForm",
+            "padding": "24dp",
+            "width": "100%",
+            "bind": [
+              {
+                "name": "DraftAddress",
+                "value": ""
+              },
+              {
+                "name": "DraftTime",
+                "value": "${settings.alertTime}"
+              },
+              {
+                "name": "DraftDays",
+                "value": "${settings.daysBefore}"
+              },
+              {
+                "name": "DraftRoster",
+                "value": "${settings.roster}"
+              },
+              {
+                "name": "ConfirmClear",
+                "value": false
+              }
+            ],
+            "items": [
+              {
+                "type": "Text",
+                "text": "${settings.status == 'active' ? (settings.recycling ? 'Take out the trash and recycling' : 'Take out the trash') : (settings.nextPickupText || 'Waste Collection')}",
+                "fontSize": "${settings.alertOnly ? '18vh' : '34dp'}",
+                "fontWeight": "700",
+                "color": "${settings.status == 'active' ? '#FFD271' : '#FFFFFF'}"
+              },
+              {
+                "type": "Text",
+                "when": "${settings.holidayText}",
+                "text": "${settings.holidayText}",
+                "fontSize": "20dp"
+              },
+              {
+                "type": "Text",
+                "when": "${settings.choreName}",
+                "text": "${'On trash duty: ' + settings.choreName}",
+                "fontSize": "22dp"
+              },
+              {
+                "type": "Text",
+                "when": "${settings.notice}",
+                "text": "${settings.notice}",
+                "fontSize": "20dp",
+                "spacing": "8dp",
+                "color": "#FFE19D"
+              },
+              {
+                "when": "${settings.status == 'active'}",
+                "type": "Action",
+                "label": "Mark done",
+                "eventArguments": "${['settings:done', settings.pickupId, settings.alertOnly]}",
+                "spacing": "8dp"
+              },
+              {
+                "type": "Container",
+                "when": "${!settings.alertOnly}",
+                "items": [
+                  {
+                    "type": "Text",
+                    "text": "Collection address",
+                    "spacing": "20dp",
+                    "fontSize": "25dp",
+                    "fontWeight": "700"
+                  },
+                  {
+                    "when": "${!environment.disallowEditText}",
+                    "type": "Field",
+                    "label": "Seattle street address",
+                    "initial": "",
+                    "limit": 160,
+                    "field": "DraftAddress",
+                    "draft": "settingsForm",
+                    "spacing": "8dp"
+                  },
+                  {
+                    "when": "${!environment.disallowEditText}",
+                    "type": "Action",
+                    "label": "Look up typed address",
+                    "eventArguments": "${['settings:manual', DraftAddress]}",
+                    "spacing": "6dp"
+                  },
+                  {
+                    "type": "Action",
+                    "label": "Use Alexa device address",
+                    "eventArguments": [
+                      "settings:device"
+                    ],
+                    "spacing": "6dp"
+                  },
+                  {
+                    "when": "${!settings.premium}",
+                    "type": "Text",
+                    "text": "Reminds you at 9 a.m. the day before pickup.",
+                    "fontSize": "18dp",
+                    "spacing": "16dp"
+                  },
+                  {
+                    "when": "${settings.premium && !environment.disallowEditText}",
+                    "type": "Container",
+                    "spacing": "20dp",
+                    "items": [
+                      {
+                        "type": "Text",
+                        "text": "Reminders and chore rotation",
+                        "fontSize": "25dp",
+                        "fontWeight": "700"
+                      },
+                      {
+                        "type": "Field",
+                        "label": "Reminder time (24-hour HH:MM)",
+                        "initial": "${settings.alertTime}",
+                        "limit": 5,
+                        "field": "DraftTime",
+                        "draft": "settingsForm",
+                        "spacing": "8dp"
+                      },
+                      {
+                        "type": "Field",
+                        "label": "Days before pickup (1, 2, or 3)",
+                        "initial": "${settings.daysBefore}",
+                        "limit": 1,
+                        "field": "DraftDays",
+                        "draft": "settingsForm",
+                        "spacing": "8dp"
+                      },
+                      {
+                        "type": "Field",
+                        "label": "Chore names in order, separated by commas",
+                        "initial": "${settings.roster}",
+                        "limit": 1320,
+                        "field": "DraftRoster",
+                        "draft": "settingsForm",
+                        "spacing": "8dp"
+                      },
+                      {
+                        "type": "Action",
+                        "label": "Save reminder settings",
+                        "eventArguments": "${['settings:preferences', DraftTime, DraftDays, DraftRoster]}",
+                        "spacing": "6dp"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "TouchWrapper",
+                    "height": "48dp",
+                    "spacing": "20dp",
+                    "role": "button",
+                    "accessibilityLabel": "Clear saved settings",
+                    "display": "${ConfirmClear ? 'none' : 'normal'}",
+                    "onPress": {
+                      "type": "SetValue",
+                      "componentId": "settingsForm",
+                      "property": "ConfirmClear",
+                      "value": true
+                    },
+                    "item": {
+                      "type": "Text",
+                      "text": "Clear saved settings",
+                      "fontSize": "18dp",
+                      "textAlignVertical": "center",
+                      "height": "100%"
+                    }
+                  },
+                  {
+                    "type": "Container",
+                    "display": "${ConfirmClear ? 'normal' : 'none'}",
+                    "spacing": "20dp",
+                    "items": [
+                      {
+                        "type": "Text",
+                        "text": "Clear your collection address, calendar and chore names?",
+                        "fontSize": "18dp"
+                      },
+                      {
+                        "type": "Action",
+                        "label": "Confirm clear settings",
+                        "eventArguments": [
+                          "settings:clear"
+                        ],
+                        "spacing": "6dp"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

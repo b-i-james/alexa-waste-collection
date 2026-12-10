@@ -88,7 +88,7 @@ class WidgetStateTests(unittest.TestCase):
         self.assertEqual(state, {
             "status": "active", "recycling": True, "pickupId": "2026-04-08",
             "nextPickupText": "Next trash and recycling pickup is Wednesday, April 8",
-            "holidayText": "Pickup moved +2 days late for Spring Holiday",
+            "holidayText": "Pickup is 2 days late because of Spring Holiday",
         })
 
     def test_plural_and_early_shift_use_the_given_verified_provider_value(self):
@@ -97,7 +97,7 @@ class WidgetStateTests(unittest.TestCase):
             pickup, now=datetime(2026, 4, 7, 9, tzinfo=self.zone), timezone=self.zone, tier="free",
         )
         self.assertEqual(state["nextPickupText"], "Next trash pickup is Wednesday, April 8")
-        self.assertEqual(state["holidayText"], "Pickup moved -1 day early for the holiday")
+        self.assertEqual(state["holidayText"], "Pickup is 1 day early because of the holiday")
 
     def test_zero_shift_has_no_holiday_text(self):
         pickup = Pickup(date(2026, 4, 8), holiday_shift_days=0, holiday_name="Spring Holiday")

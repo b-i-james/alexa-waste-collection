@@ -16,6 +16,9 @@ def main():
                 archive.write(path, path.relative_to(skill))
     with ZipFile(out / "lambda.zip", "w", ZIP_DEFLATED) as archive:
         archive.write(ROOT / "backend/handler.py", "handler.py")
+        for path in sorted((ROOT / "backend").iterdir()):
+            if path.name != "handler.py" and path.suffix in {".py", ".json", ".md"}:
+                archive.write(path, path.relative_to(ROOT))
 
 
 if __name__ == "__main__":

@@ -100,6 +100,16 @@ class SeattleTests(unittest.TestCase):
             with self.subTest(pickup_date=pickup_date, usual_weekday=usual_weekday):
                 self.assertEqual(seattle._holiday_for_pickup(pickup_date, usual_weekday), expected)
 
+    def test_rejects_ambiguous_address_before_fetching_a_calendar(self):
+        reply = response({"address": [{"premCode": "one"}, {"premCode": "two"}]})
+        calls = []
+        def opener(request, timeout):
+            calls.append(request)
+            return StubResponse(reply)
+        with self.assertRaises(seattle.SeattleProviderError):
+            seattle.get_collections("Synthetic Test Address", opener=opener)
+        self.assertEqual(len(calls), 1)
+
     def test_rejects_provider_shape_errors_without_echoing_provider_content(self):
         def opener(request, timeout):
             return StubResponse(b"private upstream response text")

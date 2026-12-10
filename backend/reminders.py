@@ -150,8 +150,7 @@ def _holiday_text(pickup: Pickup) -> str | None:
     unit = "day" if amount == 1 else "days"
     direction = "early" if shift < 0 else "late"
     name = pickup.holiday_name or "the holiday"
-    signed_amount = f"{shift:+d}"
-    return f"Pickup moved {signed_amount} {unit} {direction} for {name}"
+    return f"Pickup is {amount} {unit} {direction} because of {name}"
 
 
 def _idle_payload(pickup: Pickup | None = None) -> dict:

@@ -1,12 +1,12 @@
 # Alexa Waste Collection
 
-An open-source Alexa widget prototype for silent Echo Show waste collection reminders.
+An open-source Alexa widget for silent Echo Show waste collection reminders.
 
-The widget displays “Take out the trash” or “Take out the trash and recycling.” A tap on **Mark done** sends an inline Alexa event. The development Lambda requests a Data Store update for the Echo devices associated with that Alexa user.
+The widget shows the next trash pickup, includes recycling when scheduled for the same day, and explains verified holiday changes. In the active window it displays **Take out the trash** or **Take out the trash and recycling**, with a **Mark done** button.
 
-This phase uses synthetic data and manual activation and expiration. The planned service uses municipal pickup dates, including holiday changes. By default, the window opens at **8 a.m. local time the day before trash pickup** and closes at **9 a.m. on pickup day**. Address and reminder times will be configurable in the completed service.
+The hosted free tier activates at **9 a.m. local time the day before trash pickup** and keeps completion on the tapped device. The paid tier adds adjustable reminder times, one to three days of lead time, completion sync across devices on the same account, and weekly chore rotation. The self-hosted edition has the same configurable features without a subscription. All reminders expire at **9 a.m. on pickup day**.
 
-## Run the proof of concept
+## Build and test
 
 Requires Python 3.11 or newer. Importing into Alexa also requires an authenticated ASK CLI, `curl`, and `jq`.
 
@@ -15,6 +15,6 @@ python3 -m unittest discover -s tests -v
 python3 scripts/package.py
 ```
 
-[Development setup and device test](docs/widget-test.md) · [Feasibility, licensing, and costs](docs/feasibility.md) · [AWS permissions and GitHub OIDC](docs/aws.md)
+[Pickup settings, visibility, and deployment](docs/next-pickup.md) · [Synthetic widget test](docs/widget-test.md) · [AWS permissions and GitHub OIDC](docs/aws.md)
 
-Keep addresses, Alexa configuration, and credentials outside Git. Files under `.local/` and `.ask/` are ignored. The [MIT license](LICENSE) permits a free self-hosted edition.
+Keep addresses, Alexa configuration, and credentials outside Git. Files under `.local/` and `.ask/` are ignored. Licensed under [MIT](LICENSE), with [upstream notices](backend/THIRD_PARTY_NOTICES.md).

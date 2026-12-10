@@ -27,7 +27,7 @@ class WidgetLayoutTests(unittest.TestCase):
     def test_active_alert_preserves_title_and_uses_high_contrast_colors(self):
         active_title = next(node for node in self.components if node["type"] == "Text" and "Take out the trash" in node["text"])
 
-        self.assertEqual(active_title["fontSize"], "8vw")
+        self.assertEqual(active_title["fontSize"], "9vw")
         self.assertEqual(active_title["color"], "#FFFFFF")
         self.assertEqual(self.root["backgroundColor"], "${reminder.status == 'active' ? '#7A1F12' : '#233647'}")
         self.assertIn("reminder.recycling", active_title["text"])

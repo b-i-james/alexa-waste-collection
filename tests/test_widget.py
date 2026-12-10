@@ -79,6 +79,32 @@ class WidgetTests(unittest.TestCase):
         self.assertIn("1/2", logs.output[0])
         self.assertNotIn("test-user", logs.output[0])
 
+    def test_configured_tap_carries_occurrence_and_device_to_service(self):
+        event = deepcopy(USER_EVENT)
+        event["context"]["System"]["device"] = {"deviceId": "test-device"}
+        event["request"]["arguments"].append("2026-12-10")
+        with (
+            patch.dict(os.environ, {"ALEXA_SKILL_ID": "test-skill", "WASTE_TABLE_NAME": "fixture"}),
+            patch.object(handler, "service") as service,
+        ):
+            result = handler.lambda_handler(event, None)
+        self.assertEqual(service.return_value.mark_done.call_args.args[:3], (
+            "test-user", "test-device", "2026-12-10",
+        ))
+        self.assertEqual(result, {"version": "1.0", "response": {"shouldEndSession": True}})
+
+    def test_device_delivery_excludes_unregistered_and_failed_targets(self):
+        with patch.object(handler, "datastore_update", return_value=[
+            {"deviceId": "first", "type": "SUCCESS"},
+            {"deviceId": "second", "type": "DEVICE_UNAVAILABLE"},
+            {"deviceId": "unexpected", "type": "SUCCESS"},
+        ]) as update:
+            successful = handler.send_devices(["first", "second"], {"status": "active"})
+        update.assert_called_once_with(
+            {"type": "DEVICES", "items": ["first", "second"]}, {"status": "active"},
+        )
+        self.assertEqual(successful, {"first"})
+
     def test_widget_package_references_match_handler(self):
         skill = json.loads(Path("skill-package/skill.json").read_text())["manifest"]
         manifest = json.loads((PACKAGE / "manifest.json").read_text())["manifest"]
@@ -91,9 +117,9 @@ class WidgetTests(unittest.TestCase):
         binding, = document["settings"]["DataStore"]["dataBindings"]
         self.assertEqual((binding["namespace"], binding["key"]), (handler.NAMESPACE, handler.KEY))
         components = document["mainTemplate"]["items"][0]["item"]["items"]
-        tap, = components[-1]["onPress"]
-        self.assertEqual(tap["flags"]["interactionMode"], "INLINE")
-        self.assertEqual(tap["arguments"], [handler.COMPLETE_EVENT])
+        taps = components[-1]["onPress"]
+        self.assertTrue(all(tap["flags"]["interactionMode"] == "INLINE" for tap in taps))
+        self.assertTrue(all(tap["arguments"][0] == handler.COMPLETE_EVENT for tap in taps))
 
 
 if __name__ == "__main__":

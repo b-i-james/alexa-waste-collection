@@ -1,0 +1,75 @@
+"""Silent, full-screen APL settings and trusted Alexa account lookups."""
+
+from datetime import datetime, timedelta
+import json
+import os
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.parse import quote, urlencode
+from urllib.request import Request, urlopen
+
+API = "https://api.amazonalexa.com"
+TOKEN = "waste-settings"
+DOCUMENT = json.loads(Path(__file__).with_name("settings.apl.json").read_text())
+
+
+def alexa_get(system, path):
+    token = system.get("apiAccessToken")
+    if not token:
+        raise ValueError("Open Waste Collection again to refresh your Alexa permissions.")
+    request = Request(API + path, headers={"Authorization": "Bearer " + token, "Accept-Language": "en-US"})
+    with urlopen(request, timeout=3) as response:
+        return json.load(response)
+
+
+def device_address(system):
+    device = quote(system["device"]["deviceId"], safe="")
+    try:
+        address = alexa_get(system, f"/v1/devices/{device}/settings/address")
+    except HTTPError as error:
+        if error.code in (401, 403):
+            raise ValueError("Allow Device Address for Waste Collection in the Alexa app, then try again.") from None
+        if error.code == 404:
+            raise ValueError("Set a device address in the Alexa app or enter it here.") from None
+        raise
+    city = (address.get("city") or "").strip().casefold()
+    if city != "seattle" or address.get("countryCode") != "US":
+        raise ValueError("Enter an address served by Seattle Public Utilities.")
+    return address.get("addressLine1") or ""
+
+
+def verify_entitlement(system, product_id, now):
+    """Return an expiry verified by Amazon or None when the item is not owned."""
+    cursor = ""
+    for _ in range(5):
+        query = "?" + urlencode({"nextToken": cursor}) if cursor else ""
+        result = alexa_get(system, "/v1/users/~current/skills/~current/inSkillProducts" + query)
+        for item in result.get("inSkillProducts", []):
+            if item.get("productId") != product_id:
+                continue
+            accepted_modes = {"LIVE"}
+            if os.getenv("WASTE_ALLOW_TEST_ISP") == "true":
+                accepted_modes.add("TEST")
+            if (
+                item.get("type") == "SUBSCRIPTION" and item.get("entitled") == "ENTITLED"
+                and item.get("purchaseMode") in accepted_modes
+            ):
+                if not item.get("endTime"):
+                    # Some Alexa entitlement responses omit the subscription period.
+                    return (now + timedelta(minutes=10)).isoformat()
+                expiry = datetime.fromisoformat(item["endTime"])
+                return expiry.isoformat() if expiry > now else None
+            return None
+        cursor = result.get("nextToken", "")
+        if not result.get("isTruncated"):
+            return None
+        if not cursor:
+            break
+    raise ValueError("Amazon did not return the complete subscription status.")
+
+
+def render(data):
+    return {"version": "1.0", "response": {"directives": [{
+        "type": "Alexa.Presentation.APL.RenderDocument", "token": TOKEN,
+        "document": DOCUMENT, "datasources": {"settings": data},
+    }]}}

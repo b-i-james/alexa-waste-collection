@@ -36,14 +36,14 @@
             "type": "Text",
             "display": "${reminder.status == 'active' ? 'normal' : 'none'}",
             "text": "${reminder.recycling ? 'Take out the trash and recycling' : 'Take out the trash'}",
-            "fontSize": "8vw",
+            "fontSize": "9vw",
             "fontWeight": "700",
             "color": "#FFFFFF",
             "maxLines": 2
           },
           {
             "type": "Text",
-            "display": "${reminder.status != 'active' && reminder.nextPickupText ? 'normal' : 'none'}",
+            "display": "${(reminder.status != 'active' || reminder.holidayText) && reminder.nextPickupText ? 'normal' : 'none'}",
             "text": "${reminder.nextPickupText}",
             "fontSize": "6vw",
             "fontWeight": "600",
@@ -81,6 +81,15 @@
             "fontSize": "4vw",
             "fontWeight": "600",
             "color": "${reminder.status == 'active' ? '#FFE08A' : '#FFD166'}",
+            "maxLines": 2
+          },
+          {
+            "type": "Text",
+            "display": "${reminder.choreName ? 'normal' : 'none'}",
+            "text": "${'On trash duty: ' + reminder.choreName}",
+            "fontSize": "5vw",
+            "fontWeight": "700",
+            "color": "#FFFFFF",
             "maxLines": 2
           },
           {

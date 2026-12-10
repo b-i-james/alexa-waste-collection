@@ -1,14 +1,23 @@
-"""Development-only endpoint for the synthetic Echo Show widget."""
+"""Alexa Lambda endpoint and scheduled widget refresh."""
 
+from datetime import datetime, timezone
 import json
 import logging
 import os
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from backend import seattle, settings
+from backend.service import WasteService
+from backend.store import DynamoStore
+
 NAMESPACE = "WasteReminder"
 KEY = "state"
 COMPLETE_EVENT = "waste-reminder:complete"
+TICK_EVENT = "refresh-waste-reminders"
+USER_EVENT = "Alexa.Presentation.APL.UserEvent"
+INSTALLED = "Alexa.DataStore.PackageManager.UsagesInstalled"
+REMOVED = "Alexa.DataStore.PackageManager.UsagesRemoved"
 LOGGER = logging.getLogger(__name__)
 LOGGER.setLevel(logging.INFO)
 
@@ -18,7 +27,7 @@ def post_json(request):
         return json.load(response)
 
 
-def complete(user_id):
+def datastore_update(target, content):
     auth = post_json(Request(
         "https://api.amazon.com/auth/o2/token",
         data=urlencode({
@@ -32,12 +41,12 @@ def complete(user_id):
     result = post_json(Request(
         "https://api.amazonalexa.com/v1/datastore/commands",
         data=json.dumps({
-            "target": {"type": "USER", "id": user_id},
+            "target": target,
             "commands": [{
                 "type": "PUT_OBJECT",
                 "namespace": NAMESPACE,
                 "key": KEY,
-                "content": {"status": "completed"},
+                "content": content,
             }],
         }).encode(),
         headers={
@@ -45,23 +54,121 @@ def complete(user_id):
             "Content-Type": "application/json",
         },
     ))
-    deliveries = result["results"]
+    return result["results"]
+
+
+def complete(user_id):
+    """Compatibility for the original development-only synthetic widget."""
+    deliveries = datastore_update({"type": "USER", "id": user_id}, {"status": "completed"})
     successes = sum(item["type"] == "SUCCESS" for item in deliveries)
     LOGGER.info("Widget completion delivered to %s/%s targets", successes, len(deliveries))
 
 
+def send_devices(device_ids, content):
+    deliveries = datastore_update({"type": "DEVICES", "items": device_ids}, content)
+    targets = set(device_ids)
+    successes = {row["deviceId"] for row in deliveries if row.get("type") == "SUCCESS"} & targets
+    LOGGER.info("Widget %s delivered to %s/%s registered devices", content["status"], len(successes), len(device_ids))
+    return successes
+
+
+def service():
+    import boto3
+
+    table = boto3.resource("dynamodb").Table(os.environ["WASTE_TABLE_NAME"])
+    return WasteService(DynamoStore(table), send_devices, self_hosted=os.getenv("WASTE_SELF_HOSTED") == "true")
+
+
+def silent(request_type):
+    response = {}
+    if request_type in {USER_EVENT, "LaunchRequest", "IntentRequest"}:
+        response["shouldEndSession"] = True
+    return {"version": "1.0", "response": response}
+
+
+def refresh_entitlement(app, system, user_id, now):
+    product = os.getenv("WASTE_PRODUCT_ID")
+    if product and not app.self_hosted and system.get("apiAccessToken"):
+        try:
+            app.set_entitlement(user_id, settings.verify_entitlement(system, product, now))
+        except (OSError, ValueError, KeyError):
+            LOGGER.warning("Could not refresh Alexa subscription status.")
+
+
+def settings_event(app, request, system, user_id, device_id, now):
+    notice = ""
+    alert_only = False
+    if request["type"] in {"LaunchRequest", "IntentRequest"}:
+        alert_only = request.get("intent", {}).get("name") == "ShowReminderIntent"
+        refresh_entitlement(app, system, user_id, now)
+        if "Alexa.Presentation.APL" not in system.get("device", {}).get("supportedInterfaces", {}):
+            return silent(request["type"])
+    elif request.get("token") == settings.TOKEN:
+        args = request.get("arguments", [])
+        if not args:
+            return silent(request["type"])
+        command, *values = args
+        try:
+            if command == "settings:manual" and len(values) == 1:
+                app.save_address(user_id, values[0], now)
+                notice = "Collection address saved."
+            elif command == "settings:device" and not values:
+                app.save_address(user_id, settings.device_address(system), now)
+                notice = "Alexa device address saved."
+            elif command == "settings:preferences" and len(values) == 3:
+                refresh_entitlement(app, system, user_id, now)
+                app.save_preferences(user_id, *values, now)
+                notice = "Reminder settings saved."
+            elif command == "settings:clear" and not values:
+                app.clear_settings(user_id)
+                notice = "Address, schedule and chore names cleared."
+            elif command == "settings:done" and len(values) == 2:
+                app.mark_done(user_id, device_id, values[0], now)
+                alert_only = values[1] is True
+        except ValueError as error:
+            notice = str(error)
+        except (OSError, seattle.SeattleProviderError):
+            notice = "The collection schedule could not be loaded. Try again."
+    else:
+        return silent(request["type"])
+    data = app.settings(user_id, device_id, now, notice)
+    if alert_only and data["status"] != "active":
+        return silent(request["type"])
+    return settings.render(data | {"alertOnly": alert_only})
+
+
 def lambda_handler(event, _context):
+    has_store = bool(os.getenv("WASTE_TABLE_NAME"))
+    if event == {"action": TICK_EVENT} and has_store:
+        service().tick(datetime.now(timezone.utc))
+        return {"status": "completed"}
+
     system = event.get("context", {}).get("System", {})
     if system.get("application", {}).get("applicationId") != os.environ["ALEXA_SKILL_ID"]:
         raise PermissionError("Unexpected Alexa skill")
 
     request = event["request"]
     request_type = request["type"]
-    if (request_type == "Alexa.Presentation.APL.UserEvent"
-            and request.get("arguments") == [COMPLETE_EVENT]):
-        complete(system["user"]["userId"])
+    args = request.get("arguments", [])
+    if not has_store:
+        if request_type == USER_EVENT and args == [COMPLETE_EVENT]:
+            complete(system["user"]["userId"])
+        return silent(request_type)
 
-    response = {}
-    if request_type in {"Alexa.Presentation.APL.UserEvent", "LaunchRequest", "IntentRequest"}:
-        response["shouldEndSession"] = True
-    return {"version": "1.0", "response": response}
+    user_id = system.get("user", {}).get("userId")
+    device_id = system.get("device", {}).get("deviceId")
+    if not user_id or not device_id:
+        return silent(request_type)
+
+    app = service()
+    now = datetime.now(timezone.utc)
+    if request_type in {INSTALLED, REMOVED}:
+        app.register(user_id, device_id, request_type == INSTALLED)
+        return silent(request_type)
+    if request_type == USER_EVENT and len(args) == 2 and args[0] == COMPLETE_EVENT:
+        refresh_entitlement(app, system, user_id, now)
+        app.mark_done(user_id, device_id, args[1], now)
+        return silent(request_type)
+    if request_type in {"LaunchRequest", "IntentRequest", USER_EVENT}:
+        return settings_event(app, request, system, user_id, device_id, now)
+    return silent(request_type)
