@@ -1,6 +1,7 @@
 import unittest
 from copy import deepcopy
 from decimal import Decimal
+from unittest.mock import patch
 
 from backend.store import DynamoStore
 
@@ -35,8 +36,21 @@ class FakeTable:
 
     def update_item(self, **kwargs):
         self.calls.append(kwargs)
+        if self.error:
+            raise self.error
         key = kwargs["Key"]["userId"]
         values = kwargs["ExpressionAttributeValues"]
+        if ":token" in values:
+            current = self.items.get(key, {})
+            if ":now" in values:
+                if current.get("leaseUntil", 0) > values[":now"]:
+                    raise ServiceError("ConditionalCheckFailedException")
+                self.items[key] = {"leaseUntil": values[":lease"], "leaseToken": values[":token"]}
+            else:
+                if current.get("leaseToken") != values[":token"]:
+                    raise ServiceError("ConditionalCheckFailedException")
+                self.items[key] = {"leaseUntil": 0}
+            return
         if self.items.get(key, {}).get("leaseUntil", 0) > values[":now"]:
             raise ServiceError("ConditionalCheckFailedException")
         self.items[key] = {"leaseUntil": values[":lease"]}
@@ -81,6 +95,30 @@ class StoreTests(unittest.TestCase):
         self.assertTrue(self.store.acquire_tick(100))
         self.assertFalse(self.store.acquire_tick(154))
         self.assertTrue(self.store.acquire_tick(155))
+
+    @patch("time.time")
+    def test_delivery_lease_ownership_and_expiry(self, clock):
+        clock.return_value = 100
+        first = self.store.try_acquire_delivery("a")
+        self.assertIsInstance(first, str)
+        self.assertIsNone(self.store.try_acquire_delivery("a"))
+        other = self.store.try_acquire_delivery("b")
+        self.assertIsInstance(other, str)
+        clock.return_value = 155
+        second = self.store.try_acquire_delivery("a")
+        self.assertNotEqual(first, second)
+        self.store.release_delivery("a", first)
+        self.assertIsNone(self.store.try_acquire_delivery("a"))
+        self.store.release_delivery("a", second)
+        self.assertIsInstance(self.store.try_acquire_delivery("a"), str)
+
+    @patch("time.time", return_value=100)
+    def test_delivery_lease_propagates_service_errors(self, _clock):
+        self.table.error = ServiceError("ThrottlingException")
+        with self.assertRaises(ServiceError):
+            self.store.try_acquire_delivery("a")
+        with self.assertRaises(ServiceError):
+            self.store.release_delivery("a", "token")
 
     def test_scan_all_pages_with_consistent_reads(self):
         self.assertEqual(list(self.store.users()), [{"userId": "a", "revision": Decimal(1)}, {"userId": "b", "revision": Decimal(2)}])

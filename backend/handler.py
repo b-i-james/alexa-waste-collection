@@ -126,7 +126,7 @@ def settings_event(app, request, system, user_id, device_id, now):
                 app.clear_settings(user_id)
                 notice = "Address, schedule and chore names cleared."
             elif command == "settings:done" and len(values) == 2:
-                app.mark_done(user_id, device_id, values[0], now)
+                app.complete_and_publish(user_id, device_id, values[0], now)
                 alert_only = values[1] is True
         except ValueError as error:
             notice = str(error)
@@ -174,8 +174,7 @@ def lambda_handler(event, _context):
             LOGGER.info("Ignored widget completion without a pickup ID.")
             return response
         refresh_entitlement(app, system, user_id, now)
-        if app.mark_done(user_id, device_id, args[1], now):
-            LOGGER.info("Saved widget completion.")
+        if app.complete_and_publish(user_id, device_id, args[1], now):
             if request.get("presentationUri"):
                 response["response"]["directives"] = [{
                     "type": "Alexa.Presentation.APL.ExecuteCommands",

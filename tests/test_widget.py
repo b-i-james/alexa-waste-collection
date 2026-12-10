@@ -88,9 +88,10 @@ class WidgetTests(unittest.TestCase):
             patch.object(handler, "service") as service,
         ):
             result = handler.lambda_handler(event, None)
-        self.assertEqual(service.return_value.mark_done.call_args.args[:3], (
+        self.assertEqual(service.return_value.complete_and_publish.call_args.args[:3], (
             "test-user", "test-device", "2026-12-10",
         ))
+        self.assertEqual(service.return_value.complete_and_publish.call_args.args[3].tzinfo, handler.timezone.utc)
         self.assertEqual(result, {"version": "1.0", "response": {"shouldEndSession": True}})
 
     def test_only_persisted_current_tap_gets_widget_feedback(self):
@@ -102,12 +103,12 @@ class WidgetTests(unittest.TestCase):
             patch.object(handler, "service") as service,
         ):
             result = handler.lambda_handler(event, None)["response"]
-            service.return_value.mark_done.assert_not_called()
+            service.return_value.complete_and_publish.assert_not_called()
             self.assertEqual(result, {"shouldEndSession": True})
             event["request"]["arguments"].append("2026-12-10")
-            service.return_value.mark_done.return_value = False
+            service.return_value.complete_and_publish.return_value = False
             self.assertEqual(handler.lambda_handler(event, None)["response"], {"shouldEndSession": True})
-            service.return_value.mark_done.return_value = True
+            service.return_value.complete_and_publish.return_value = True
             result = handler.lambda_handler(event, None)["response"]
 
         directive, = result.pop("directives")
@@ -119,6 +120,25 @@ class WidgetTests(unittest.TestCase):
         self.assertEqual(command["componentId"], layout["id"])
         self.assertEqual(command["property"], layout["bind"][0]["name"])
         self.assertEqual(command["value"], "2026-12-10")
+
+    def test_settings_done_publishes_through_service_completion_path(self):
+        event = deepcopy(USER_EVENT)
+        event["context"]["System"]["device"] = {"deviceId": "test-device"}
+        event["request"] = {
+            "type": "Alexa.Presentation.APL.UserEvent",
+            "token": handler.settings.TOKEN,
+            "arguments": ["settings:done", "2026-12-10", True],
+        }
+        with (
+            patch.dict(os.environ, {"ALEXA_SKILL_ID": "test-skill", "WASTE_TABLE_NAME": "fixture"}),
+            patch.object(handler, "service") as service,
+        ):
+            handler.lambda_handler(event, None)
+        service.return_value.complete_and_publish.assert_called_once()
+        args = service.return_value.complete_and_publish.call_args.args
+        self.assertEqual(args[:3], ("test-user", "test-device", "2026-12-10"))
+        self.assertEqual(args[3].tzinfo, handler.timezone.utc)
+        service.return_value.mark_done.assert_not_called()
 
     def test_device_delivery_excludes_unregistered_and_failed_targets(self):
         with patch.object(handler, "datastore_update", return_value=[

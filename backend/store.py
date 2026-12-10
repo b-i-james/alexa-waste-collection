@@ -1,5 +1,9 @@
 """Durable user profiles with optimistic concurrency control."""
 
+import math
+import time
+import uuid
+
 
 class DynamoStore:
     def __init__(self, table):
@@ -45,6 +49,34 @@ class DynamoStore:
                 return False
             raise
         return True
+
+    def try_acquire_delivery(self, user_id: str) -> str | None:
+        now = time.time()
+        token = str(uuid.uuid4())
+        try:
+            self.table.update_item(
+                Key={"userId": f"delivery-lease#{user_id}"},
+                UpdateExpression="SET leaseUntil = :lease, leaseToken = :token",
+                ConditionExpression="attribute_not_exists(leaseUntil) OR leaseUntil <= :now",
+                ExpressionAttributeValues={":lease": math.ceil(now) + 55, ":now": int(now), ":token": token},
+            )
+        except Exception as error:
+            if getattr(error, "response", {}).get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+                return None
+            raise
+        return token
+
+    def release_delivery(self, user_id: str, token: str) -> None:
+        try:
+            self.table.update_item(
+                Key={"userId": f"delivery-lease#{user_id}"},
+                UpdateExpression="SET leaseUntil = :released REMOVE leaseToken",
+                ConditionExpression="leaseToken = :token",
+                ExpressionAttributeValues={":released": 0, ":token": token},
+            )
+        except Exception as error:
+            if getattr(error, "response", {}).get("Error", {}).get("Code") != "ConditionalCheckFailedException":
+                raise
 
     def users(self):
         args = {"ConsistentRead": True}

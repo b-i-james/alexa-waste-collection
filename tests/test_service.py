@@ -2,7 +2,7 @@ import unittest
 from copy import deepcopy
 from datetime import datetime
 import json
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from backend import service
 
@@ -29,6 +29,13 @@ class FakeStore:
 
     def acquire_tick(self, _now):
         return True
+
+    def try_acquire_delivery(self, user_id):
+        assert user_id == self.user["userId"]
+        return "test-delivery-lease"
+
+    def release_delivery(self, user_id, token):
+        assert (user_id, token) == (self.user["userId"], "test-delivery-lease")
 
     def users(self):
         yield deepcopy(self.user)
@@ -75,6 +82,58 @@ class ServiceTests(unittest.TestCase):
             state = service.widget_state(self.store.user, device, ACTIVE, self_hosted=False)
             self.assertEqual(state["status"], "completed")
             self.assertEqual(state["choreName"], "Riley")
+
+    def test_shared_completion_publishes_before_the_next_tick(self):
+        self.app.self_hosted = True
+        self.assertTrue(self.app.complete_and_publish(USER, SECOND, "2026-12-10", ACTIVE))
+
+        devices, state = self.send.call_args.args
+        self.assertEqual(devices, [SECOND, FIRST])
+        self.assertEqual(state["status"], "completed")
+        self.assertEqual(self.store.user["completedBy"], {"household": "2026-12-10"})
+        self.app.tick(ACTIVE)
+        self.send.assert_called_once()
+
+    def test_free_completion_only_publishes_to_tapped_device(self):
+        self.assertTrue(self.app.complete_and_publish(USER, FIRST, "2026-12-10", ACTIVE))
+
+        devices, state = self.send.call_args.args
+        self.assertEqual(devices, [FIRST])
+        self.assertEqual(state["status"], "completed")
+
+    def test_saved_completion_survives_unavailable_push_and_can_retry(self):
+        self.app.self_hosted = True
+        self.send.side_effect = [OSError("Alexa unavailable"), {FIRST, SECOND}]
+        self.assertTrue(self.app.complete_and_publish(USER, FIRST, "2026-12-10", ACTIVE))
+        self.assertTrue(self.app.complete_and_publish(USER, FIRST, "2026-12-10", ACTIVE))
+
+        self.assertEqual(self.send.call_count, 2)
+        receipt = self.store.user["delivered"][SECOND].removeprefix(service.DELIVERY_RECEIPT_PREFIX)
+        self.assertEqual(json.loads(receipt)["status"], "completed")
+        self.assertFalse(self.app.complete_and_publish(USER, FIRST, "2026-12-03", ACTIVE))
+        self.assertEqual(self.send.call_count, 2)
+
+    def test_tap_waits_briefly_for_existing_delivery_then_publishes_done(self):
+        self.app.self_hosted = True
+        self.store.try_acquire_delivery = Mock(side_effect=[None, "test-delivery-lease"])
+        with patch.object(service, "sleep") as wait:
+            self.assertTrue(self.app.complete_and_publish(USER, FIRST, "2026-12-10", ACTIVE))
+
+        wait.assert_called_once()
+        self.send.assert_called_once()
+        self.assertEqual(self.send.call_args.args[1]["status"], "completed")
+
+    def test_refresh_uses_saved_completion_even_if_scan_saw_active(self):
+        def acquire_after_tap(user_id):
+            self.assertTrue(self.app.mark_done(user_id, FIRST, "2026-12-10", ACTIVE))
+            return "test-delivery-lease"
+
+        self.app.self_hosted = True
+        self.store.try_acquire_delivery = acquire_after_tap
+        self.app.tick(ACTIVE)
+
+        self.send.assert_called_once()
+        self.assertEqual(self.send.call_args.args[1]["status"], "completed")
 
     def test_expired_completion_does_not_affect_the_next_pickup(self):
         after = datetime.fromisoformat("2026-12-10T09:00:00-08:00")

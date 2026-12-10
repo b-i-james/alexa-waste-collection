@@ -4,14 +4,18 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 import json
 import logging
+from time import sleep
 from zoneinfo import ZoneInfo
 
 from backend import reminders, rotation, seattle
 
 ZONE = ZoneInfo("America/Los_Angeles")
 LOGGER = logging.getLogger(__name__)
+LOGGER.setLevel(logging.INFO)
 # Changing a widget's storage key invalidates receipts for the previous key.
 DELIVERY_RECEIPT_PREFIX = "WastePickup:"
+COMPLETION_LOCK_ATTEMPTS = 6
+COMPLETION_LOCK_RETRY_SECONDS = 0.125
 
 
 def paid(record, now, self_hosted=False):
@@ -120,6 +124,23 @@ class WasteService:
 
         return self.change(user_id, update)
 
+    def complete_and_publish(self, user_id, device_id, pickup_id, now):
+        if self.mark_done(user_id, device_id, pickup_id, now):
+            LOGGER.info("Saved widget completion.")
+        else:
+            current = self.store.get(user_id)
+            state = widget_state(current, device_id, now, self_hosted=self.self_hosted)
+            if (device_id not in current.get("devices", []) or state["status"] != "completed"
+                    or state.get("pickupId") != pickup_id):
+                return False
+
+        try:
+            self.publish(user_id, now, completion_device=device_id)
+        except Exception:
+            # The acknowledgement is durable. A failed push is retried by the scheduled refresh.
+            LOGGER.warning("Could not publish widget completion immediately.")
+        return True
+
     def save_address(self, user_id, address, now):
         if not isinstance(address, str) or not 5 <= len(address.strip()) <= 160:
             raise ValueError("Enter a Seattle street address.")
@@ -192,7 +213,7 @@ class WasteService:
             if not current.get("devices"):
                 continue
             if not profile.get("premCode"):
-                self.deliver(current, now)
+                self.publish(current["userId"], now)
                 continue
             last_check = datetime.fromisoformat(profile["calendarCheckedAt"])
             if now - last_check >= timedelta(hours=6):
@@ -204,13 +225,40 @@ class WasteService:
                     updated = current | {"profile": profile | refreshed}
                     if not self.store.put(current, updated):
                         continue
-                    current = self.store.get(current["userId"])
-            self.deliver(current, now)
+            self.publish(current["userId"], now)
 
-    def deliver(self, current, now):
+    def publish(self, user_id, now, *, completion_device=None):
+        lease = self.store.try_acquire_delivery(user_id)
+        if completion_device:
+            for _ in range(COMPLETION_LOCK_ATTEMPTS):
+                if lease:
+                    break
+                sleep(COMPLETION_LOCK_RETRY_SECONDS)
+                lease = self.store.try_acquire_delivery(user_id)
+        if not lease:
+            if completion_device:
+                LOGGER.warning("Widget completion is waiting for another delivery to finish.")
+            return
+
+        try:
+            # Both paths read after acquiring the lease so a scheduled send cannot overtake Done.
+            current = self.store.get(user_id)
+            devices = current.get("devices", [])
+            if completion_device in devices:
+                if paid(current, now, self.self_hosted):
+                    devices = [completion_device, *(device for device in devices if device != completion_device)]
+                else:
+                    devices = [completion_device]
+            elif completion_device:
+                return
+            self.deliver(current, now, devices)
+        finally:
+            self.store.release_delivery(user_id, lease)
+
+    def deliver(self, current, now, devices):
         batches = defaultdict(list)
         delivered = current.get("delivered", {}).copy()
-        for device_id in current["devices"]:
+        for device_id in devices:
             state = widget_state(current, device_id, now, self_hosted=self.self_hosted)
             serialized = json.dumps(state, sort_keys=True)
             if delivered.get(device_id) != DELIVERY_RECEIPT_PREFIX + serialized:
