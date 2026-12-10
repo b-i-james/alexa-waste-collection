@@ -93,6 +93,33 @@ class WidgetTests(unittest.TestCase):
         ))
         self.assertEqual(result, {"version": "1.0", "response": {"shouldEndSession": True}})
 
+    def test_only_persisted_current_tap_gets_widget_feedback(self):
+        event = deepcopy(USER_EVENT)
+        event["context"]["System"]["device"] = {"deviceId": "test-device"}
+        event["request"]["presentationUri"] = "widget://fixture"
+        with (
+            patch.dict(os.environ, {"ALEXA_SKILL_ID": "test-skill", "WASTE_TABLE_NAME": "fixture"}),
+            patch.object(handler, "service") as service,
+        ):
+            result = handler.lambda_handler(event, None)["response"]
+            service.return_value.mark_done.assert_not_called()
+            self.assertEqual(result, {"shouldEndSession": True})
+            event["request"]["arguments"].append("2026-12-10")
+            service.return_value.mark_done.return_value = False
+            self.assertEqual(handler.lambda_handler(event, None)["response"], {"shouldEndSession": True})
+            service.return_value.mark_done.return_value = True
+            result = handler.lambda_handler(event, None)["response"]
+
+        directive, = result.pop("directives")
+        self.assertEqual(result, {"shouldEndSession": True})
+        self.assertEqual(directive["presentationUri"], "widget://fixture")
+        command, = directive["commands"]
+        document = json.loads((PACKAGE / "documents/document.json").read_text())
+        layout = document["mainTemplate"]["items"][0]
+        self.assertEqual(command["componentId"], layout["id"])
+        self.assertEqual(command["property"], layout["bind"][0]["name"])
+        self.assertEqual(command["value"], "2026-12-10")
+
     def test_device_delivery_excludes_unregistered_and_failed_targets(self):
         with patch.object(handler, "datastore_update", return_value=[
             {"deviceId": "first", "type": "SUCCESS"},

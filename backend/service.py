@@ -10,6 +10,8 @@ from backend import reminders, rotation, seattle
 
 ZONE = ZoneInfo("America/Los_Angeles")
 LOGGER = logging.getLogger(__name__)
+# Changing a widget's storage key invalidates receipts for the previous key.
+DELIVERY_RECEIPT_PREFIX = "WastePickup:"
 
 
 def paid(record, now, self_hosted=False):
@@ -82,8 +84,10 @@ class WasteService:
         for _ in range(3):
             current = self.store.get(user_id)
             updated = transform(current)
-            if updated == current or self.store.put(current, updated):
-                return
+            if updated == current:
+                return False
+            if self.store.put(current, updated):
+                return True
         raise RuntimeError("The setting changed in another session. Try again.")
 
     def register(self, user_id, device_id, installed):
@@ -114,7 +118,7 @@ class WasteService:
             key = "household" if paid(current, now, self.self_hosted) else device_id
             return current | {"completedBy": current.get("completedBy", {}) | {key: pickup_id}}
 
-        self.change(user_id, update)
+        return self.change(user_id, update)
 
     def save_address(self, user_id, address, now):
         if not isinstance(address, str) or not 5 <= len(address.strip()) <= 160:
@@ -209,7 +213,7 @@ class WasteService:
         for device_id in current["devices"]:
             state = widget_state(current, device_id, now, self_hosted=self.self_hosted)
             serialized = json.dumps(state, sort_keys=True)
-            if delivered.get(device_id) != serialized:
+            if delivered.get(device_id) != DELIVERY_RECEIPT_PREFIX + serialized:
                 batches[serialized].append(device_id)
         for payload, devices in batches.items():
             for start in range(0, len(devices), 20):
@@ -218,6 +222,6 @@ class WasteService:
                 except (OSError, ValueError, KeyError):
                     LOGGER.warning("Alexa widget delivery failed.")
                     continue
-                delivered.update(dict.fromkeys(successful, payload))
+                delivered.update(dict.fromkeys(successful, DELIVERY_RECEIPT_PREFIX + payload))
         if delivered != current.get("delivered", {}):
             self.store.put(current, current | {"delivered": delivered})

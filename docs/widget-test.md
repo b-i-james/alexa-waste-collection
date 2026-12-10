@@ -1,6 +1,6 @@
 # Test the original widget prototype on an Echo Show
 
-These manual test states apply when `WASTE_TABLE_NAME` is unset. For the registered-device and scheduled pickup version, see [pickup settings and device acceptance](next-pickup.md).
+Use the original [version 1.0.0 widget package](https://github.com/b-i-james/alexa-waste-collection/tree/04a9f07) on a separate development skill with `WASTE_TABLE_NAME` unset for these manual tests. For the registered-device and scheduled pickup version, see [pickup settings and device acceptance](next-pickup.md).
 
 ## Create a development skill
 

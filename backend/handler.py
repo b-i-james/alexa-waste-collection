@@ -11,7 +11,8 @@ from backend import seattle, settings
 from backend.service import WasteService
 from backend.store import DynamoStore
 
-NAMESPACE = "WasteReminder"
+NAMESPACE = "WastePickup"
+LEGACY_NAMESPACE = "WasteReminder"
 KEY = "state"
 COMPLETE_EVENT = "waste-reminder:complete"
 TICK_EVENT = "refresh-waste-reminders"
@@ -27,7 +28,7 @@ def post_json(request):
         return json.load(response)
 
 
-def datastore_update(target, content):
+def datastore_update(target, content, *, namespace=NAMESPACE):
     auth = post_json(Request(
         "https://api.amazon.com/auth/o2/token",
         data=urlencode({
@@ -44,7 +45,7 @@ def datastore_update(target, content):
             "target": target,
             "commands": [{
                 "type": "PUT_OBJECT",
-                "namespace": NAMESPACE,
+                "namespace": namespace,
                 "key": KEY,
                 "content": content,
             }],
@@ -59,7 +60,9 @@ def datastore_update(target, content):
 
 def complete(user_id):
     """Compatibility for the original development-only synthetic widget."""
-    deliveries = datastore_update({"type": "USER", "id": user_id}, {"status": "completed"})
+    deliveries = datastore_update(
+        {"type": "USER", "id": user_id}, {"status": "completed"}, namespace=LEGACY_NAMESPACE,
+    )
     successes = sum(item["type"] == "SUCCESS" for item in deliveries)
     LOGGER.info("Widget completion delivered to %s/%s targets", successes, len(deliveries))
 
@@ -165,10 +168,24 @@ def lambda_handler(event, _context):
     if request_type in {INSTALLED, REMOVED}:
         app.register(user_id, device_id, request_type == INSTALLED)
         return silent(request_type)
-    if request_type == USER_EVENT and len(args) == 2 and args[0] == COMPLETE_EVENT:
+    if request_type == USER_EVENT and args[:1] == [COMPLETE_EVENT]:
+        response = silent(request_type)
+        if len(args) != 2 or not isinstance(args[1], str) or not args[1]:
+            LOGGER.info("Ignored widget completion without a pickup ID.")
+            return response
         refresh_entitlement(app, system, user_id, now)
-        app.mark_done(user_id, device_id, args[1], now)
-        return silent(request_type)
+        if app.mark_done(user_id, device_id, args[1], now):
+            LOGGER.info("Saved widget completion.")
+            if request.get("presentationUri"):
+                response["response"]["directives"] = [{
+                    "type": "Alexa.Presentation.APL.ExecuteCommands",
+                    "presentationUri": request["presentationUri"],
+                    "commands": [{
+                        "type": "SetValue", "componentId": "wasteReminder",
+                        "property": "completedPickupId", "value": args[1],
+                    }],
+                }]
+        return response
     if request_type in {"LaunchRequest", "IntentRequest", USER_EVENT}:
         return settings_event(app, request, system, user_id, device_id, now)
     return silent(request_type)

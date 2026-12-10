@@ -1,6 +1,7 @@
 import unittest
 from copy import deepcopy
 from datetime import datetime
+import json
 from unittest.mock import Mock
 
 from backend import service
@@ -89,6 +90,15 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(self.send.call_args.args[0], [FIRST, SECOND])
         self.app.tick(ACTIVE)
         self.send.assert_called_once()
+
+    def test_delivery_to_new_namespace_ignores_unversioned_receipt(self):
+        state = service.widget_state(self.store.user, FIRST, ACTIVE)
+        previous = json.dumps(state, sort_keys=True)
+        self.store.user["delivered"] = {FIRST: previous, SECOND: previous}
+
+        self.app.tick(ACTIVE)
+
+        self.send.assert_called_once_with([FIRST, SECOND], state)
 
     def test_clearing_settings_removes_household_data_and_resets_registered_tiles(self):
         self.app.clear_settings(USER)
