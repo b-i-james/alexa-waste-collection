@@ -44,7 +44,7 @@
           {
             "type": "Text",
             "display": "${reminder.status != 'active' && reminder.nextPickupText ? 'normal' : 'none'}",
-            "text": "${'Next trash pickup is ' + reminder.nextPickupText}",
+            "text": "${reminder.nextPickupText}",
             "fontSize": "6vw",
             "fontWeight": "600",
             "color": "#FFFFFF",
@@ -89,7 +89,7 @@
             "accessibilityLabel": "Mark done",
             "role": "button",
             "width": "100%",
-            "height": "42dp",
+            "height": "48dp",
             "onPress": [
               {
                 "type": "SendEvent",
