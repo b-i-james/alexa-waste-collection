@@ -39,7 +39,7 @@ If delegated instead of using an administrator, the bootstrap principal needs pe
 
 1. In GitHub, create the `widget-poc` environment and restrict deployment branches to **main**.
 2. In AWS IAM, create or reuse the GitHub OIDC provider `https://token.actions.githubusercontent.com` with audience `sts.amazonaws.com`.
-3. Create a deploy role with the trust and permissions below. Replace the AWS account placeholder and, for forks, the GitHub owner and repo name. This role updates function code only. The workflow supplies no AWS access keys.
+3. Create a deploy role with the trust and permissions below. Replace the AWS account placeholder. For forks, use the OIDC subject emitted by your repository. For the immutable format, replace both the GitHub names and their numeric owner and repository IDs. This role updates function code only. The workflow supplies no AWS access keys.
 
    ```json
    {
@@ -53,7 +53,7 @@ If delegated instead of using an administrator, the bootstrap principal needs pe
        "Condition": {
          "StringEquals": {
            "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-           "token.actions.githubusercontent.com:sub": "repo:b-i-james/alexa-waste-collection:environment:widget-poc"
+           "token.actions.githubusercontent.com:sub": "repo:b-i-james@166948342/alexa-waste-collection@1491645493:environment:widget-poc"
          }
        }
      }]
