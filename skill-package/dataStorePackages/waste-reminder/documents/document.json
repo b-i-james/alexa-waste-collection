@@ -17,27 +17,71 @@
       "type": "Frame",
       "width": "100%",
       "height": "100%",
-      "backgroundColor": "${reminder.status == 'active' ? '#FCE28C' : '#233647'}",
+      "backgroundColor": "${reminder.status == 'active' ? '#7A1F12' : '#233647'}",
       "item": {
         "type": "Container",
         "width": "100%",
         "height": "100%",
-        "padding": "6vw",
-        "justifyContent": "spaceBetween",
+        "padding": "4vw",
+        "justifyContent": "spaceAround",
         "items": [
           {
             "type": "Text",
             "text": "Waste collection",
-            "fontSize": "6vw",
+            "fontSize": "4vw",
             "fontWeight": "500",
-            "color": "${reminder.status == 'active' ? '#263116' : '#E5EDEF'}"
+            "color": "#E5EDEF"
           },
           {
             "type": "Text",
-            "text": "${reminder.status == 'active' ? (reminder.recycling ? 'Take out the trash and recycling' : 'Take out the trash') : (reminder.status == 'completed' ? 'Done' : 'No active reminder')}",
-            "fontSize": "12vw",
+            "display": "${reminder.status == 'active' ? 'normal' : 'none'}",
+            "text": "${reminder.recycling ? 'Take out the trash and recycling' : 'Take out the trash'}",
+            "fontSize": "8vw",
             "fontWeight": "700",
-            "color": "${reminder.status == 'active' ? '#19220E' : '#FFFFFF'}"
+            "color": "#FFFFFF",
+            "maxLines": 2
+          },
+          {
+            "type": "Text",
+            "display": "${reminder.status != 'active' && reminder.nextPickupText ? 'normal' : 'none'}",
+            "text": "${'Next trash pickup is ' + reminder.nextPickupText}",
+            "fontSize": "6vw",
+            "fontWeight": "600",
+            "color": "#FFFFFF",
+            "maxLines": 2
+          },
+          {
+            "type": "Text",
+            "display": "${reminder.status == 'completed' ? 'normal' : 'none'}",
+            "text": "Done",
+            "fontSize": "4vw",
+            "fontWeight": "500",
+            "color": "#E5EDEF"
+          },
+          {
+            "type": "Text",
+            "display": "${reminder.status == 'expired' ? 'normal' : 'none'}",
+            "text": "Reminder expired",
+            "fontSize": "4vw",
+            "fontWeight": "500",
+            "color": "#E5EDEF"
+          },
+          {
+            "type": "Text",
+            "display": "${reminder.status == 'idle' && !reminder.nextPickupText ? 'normal' : 'none'}",
+            "text": "No upcoming pickup",
+            "fontSize": "6vw",
+            "fontWeight": "600",
+            "color": "#FFFFFF"
+          },
+          {
+            "type": "Text",
+            "display": "${reminder.holidayText ? 'normal' : 'none'}",
+            "text": "${reminder.holidayText}",
+            "fontSize": "4vw",
+            "fontWeight": "600",
+            "color": "${reminder.status == 'active' ? '#FFE08A' : '#FFD166'}",
+            "maxLines": 2
           },
           {
             "type": "TouchWrapper",
@@ -45,18 +89,27 @@
             "accessibilityLabel": "Mark done",
             "role": "button",
             "width": "100%",
-            "height": "52dp",
-            "onPress": [{
-              "type": "SendEvent",
-              "arguments": ["waste-reminder:complete"],
-              "flags": {"interactionMode": "INLINE"}
-            }],
+            "height": "42dp",
+            "onPress": [
+              {
+                "type": "SendEvent",
+                "when": "${reminder.pickupId}",
+                "arguments": ["waste-reminder:complete", "${reminder.pickupId}"],
+                "flags": {"interactionMode": "INLINE"}
+              },
+              {
+                "type": "SendEvent",
+                "when": "${!reminder.pickupId}",
+                "arguments": ["waste-reminder:complete"],
+                "flags": {"interactionMode": "INLINE"}
+              }
+            ],
             "item": {
               "type": "Frame",
               "width": "100%",
               "height": "100%",
-              "borderRadius": "14dp",
-              "backgroundColor": "#263116",
+              "borderRadius": "10dp",
+              "backgroundColor": "#FFFFFF",
               "item": {
                 "type": "Text",
                 "width": "100%",
@@ -64,8 +117,9 @@
                 "text": "Mark done",
                 "textAlign": "center",
                 "textAlignVertical": "center",
-                "fontSize": "18dp",
-                "color": "#FFFFFF"
+                "fontSize": "16dp",
+                "fontWeight": "700",
+                "color": "#5A160D"
               }
             }
           }
