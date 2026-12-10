@@ -24,7 +24,7 @@
         ]
       }
     },
-    "permissions": [{"name": "read::alexa:device:all:address"}],
+    "permissions": [{"name": "alexa::devices:all:address:full:read"}],
     "privacyAndCompliance": {
       "allowsPurchases": false,
       "usesPersonalInfo": true,

@@ -19,6 +19,8 @@ def alexa_get(system, path):
         raise ValueError("Open Waste Collection again to refresh your Alexa permissions.")
     request = Request(API + path, headers={"Authorization": "Bearer " + token, "Accept-Language": "en-US"})
     with urlopen(request, timeout=3) as response:
+        if response.status == 204:
+            return {}
         return json.load(response)
 
 
@@ -32,6 +34,8 @@ def device_address(system):
         if error.code == 404:
             raise ValueError("Set a device address in the Alexa app or enter it here.") from None
         raise
+    if not address.get("addressLine1"):
+        raise ValueError("Set a device address in the Alexa app or enter it here.")
     city = (address.get("city") or "").strip().casefold()
     if city != "seattle" or address.get("countryCode") != "US":
         raise ValueError("Enter an address served by Seattle Public Utilities.")

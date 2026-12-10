@@ -4,9 +4,9 @@ Parameters:
   WidgetFunctionArn:
     Type: String
     Description: ARN of the existing widget Lambda in this account and region.
-  WidgetExecutionRoleName:
+  SchedulerRoleArn:
     Type: String
-    Description: IAM role already used to execute the widget Lambda.
+    Description: ARN of the dedicated Scheduler role allowed to invoke this Lambda.
   EnableRefresh:
     Type: String
     AllowedValues: ['true', 'false']
@@ -20,6 +20,7 @@ Resources:
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
+      TableName: !Sub '${AWS::StackName}-profiles'
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
         - AttributeName: userId
@@ -29,45 +30,14 @@ Resources:
           KeyType: HASH
       SSESpecification:
         SSEEnabled: true
-  WidgetProfileAccess:
-    Type: AWS::IAM::Policy
-    Properties:
-      PolicyName: !Sub '${AWS::StackName}-WidgetProfiles'
-      Roles: [!Ref WidgetExecutionRoleName]
-      PolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Effect: Allow
-            Action: [dynamodb:GetItem, dynamodb:PutItem, dynamodb:Scan, dynamodb:UpdateItem]
-            Resource: !GetAtt Profiles.Arn
   SchedulerGroup:
     Type: AWS::Scheduler::ScheduleGroup
-  SchedulerInvoke:
-    Type: AWS::IAM::Role
     Properties:
-      AssumeRolePolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Effect: Allow
-            Principal:
-              Service: scheduler.amazonaws.com
-            Action: sts:AssumeRole
-            Condition:
-              StringEquals:
-                aws:SourceAccount: !Ref AWS::AccountId
-              ArnEquals:
-                aws:SourceArn: !GetAtt SchedulerGroup.Arn
-      Policies:
-        - PolicyName: InvokeWidgetRefresh
-          PolicyDocument:
-            Version: '2012-10-17'
-            Statement:
-              - Effect: Allow
-                Action: lambda:InvokeFunction
-                Resource: !Ref WidgetFunctionArn
+      Name: !Sub '${AWS::StackName}-refresh'
   WidgetRefresh:
     Type: AWS::Scheduler::Schedule
     Properties:
+      Name: refresh-widget
       GroupName: !Ref SchedulerGroup
       ScheduleExpression: rate(1 minute)
       State: !If [RefreshEnabled, ENABLED, DISABLED]
@@ -75,7 +45,7 @@ Resources:
         Mode: 'OFF'
       Target:
         Arn: !Ref WidgetFunctionArn
-        RoleArn: !GetAtt SchedulerInvoke.Arn
+        RoleArn: !Ref SchedulerRoleArn
         Input: '{"action":"refresh-waste-reminders"}'
         RetryPolicy:
           MaximumRetryAttempts: 0
@@ -83,3 +53,7 @@ Resources:
 Outputs:
   TableName:
     Value: !Ref Profiles
+  ScheduleGroupName:
+    Value: !Ref SchedulerGroup
+  ScheduleName:
+    Value: !Ref WidgetRefresh
