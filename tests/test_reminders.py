@@ -1,0 +1,146 @@
+import unittest
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+from backend.reminders import Pickup, format_widget_state, get_policy, pickup_expired, reminder_due_at
+
+
+class SchedulingTests(unittest.TestCase):
+    def setUp(self):
+        self.zone = ZoneInfo("America/Los_Angeles")
+        self.pickup = Pickup(date(2026, 4, 8), recycling=True)
+
+    def test_free_tier_uses_nine_am_one_calendar_day_before(self):
+        result = reminder_due_at(
+            self.pickup, datetime(2026, 4, 1, 0, tzinfo=ZoneInfo("UTC")),
+            "America/Los_Angeles", tier="free",
+        )
+        self.assertEqual(result, datetime(2026, 4, 7, 9, tzinfo=self.zone))
+
+    def test_paid_tier_uses_custom_local_time_and_calendar_offset(self):
+        result = reminder_due_at(
+            self.pickup, datetime(2026, 4, 1, tzinfo=ZoneInfo("UTC")),
+            "America/Los_Angeles", tier="paid", custom_time="07:35", days_before=2,
+        )
+        self.assertEqual(result, datetime(2026, 4, 6, 7, 35, tzinfo=self.zone))
+
+    def test_calendar_arithmetic_is_dst_safe(self):
+        pickup = Pickup(date(2026, 3, 9))
+        result = reminder_due_at(
+            pickup, datetime(2026, 3, 1, tzinfo=ZoneInfo("UTC")),
+            "America/Los_Angeles", tier="paid", custom_time="08:15", days_before=2,
+        )
+        self.assertEqual(result, datetime(2026, 3, 7, 8, 15, tzinfo=self.zone))
+        self.assertEqual(result.utcoffset().total_seconds(), -8 * 3600)
+
+    def test_due_time_is_inclusive_and_past_due_has_no_late_alert(self):
+        due = datetime(2026, 4, 7, 9, tzinfo=self.zone)
+        self.assertEqual(reminder_due_at(
+            self.pickup, due, self.zone, tier="free"
+        ), due)
+        self.assertIsNone(reminder_due_at(
+            self.pickup, datetime(2026, 4, 7, 9, 0, 1, tzinfo=self.zone),
+            self.zone, tier="free",
+        ))
+
+    def test_no_alert_at_or_after_pickup_day_nine(self):
+        for hour, minute in ((9, 0), (12, 0)):
+            with self.subTest(hour=hour):
+                self.assertIsNone(reminder_due_at(
+                    self.pickup, datetime(2026, 4, 8, hour, minute, tzinfo=self.zone),
+                    self.zone, tier="paid", custom_time="07:00", days_before=1,
+                ))
+
+    def test_free_and_paid_choices_are_explicit_and_self_hosted_gets_paid_features(self):
+        free = get_policy("free")
+        paid = get_policy("paid")
+        self_hosted = get_policy("free", self_hosted=True)
+        self.assertEqual((free.reminder_time, free.days_before, free.shared_completion), ("09:00", (1,), False))
+        self.assertTrue(paid.shared_completion)
+        self.assertEqual(paid.days_before, (1, 2, 3))
+        self.assertEqual(self_hosted, paid)
+
+    def test_free_tier_ignores_custom_paid_schedule(self):
+        result = reminder_due_at(
+            self.pickup, datetime(2026, 4, 1, tzinfo=ZoneInfo("UTC")),
+            self.zone, tier="free", custom_time="06:20", days_before=3,
+        )
+        self.assertEqual(result, datetime(2026, 4, 7, 9, tzinfo=self.zone))
+
+    def test_rejects_invalid_paid_time_and_offset(self):
+        with self.assertRaises(ValueError):
+            reminder_due_at(self.pickup, datetime(2026, 4, 1, tzinfo=ZoneInfo("UTC")), self.zone,
+                            tier="paid", custom_time="25:70")
+        with self.assertRaises(ValueError):
+            reminder_due_at(self.pickup, datetime(2026, 4, 1, tzinfo=ZoneInfo("UTC")), self.zone,
+                            tier="paid", custom_time="09:00", days_before=4)
+
+
+class WidgetStateTests(unittest.TestCase):
+    def setUp(self):
+        self.zone = ZoneInfo("America/Los_Angeles")
+        self.pickup = Pickup(date(2026, 4, 8), recycling=True, holiday_shift_days=2, holiday_name="Spring Holiday")
+
+    def test_active_widget_has_exact_text_and_explicit_late_holiday_shift(self):
+        state = format_widget_state(
+            self.pickup, now=datetime(2026, 4, 7, 9, tzinfo=self.zone), timezone=self.zone, tier="free",
+        )
+        self.assertEqual(state, {
+            "status": "active", "recycling": True, "pickupId": "2026-04-08",
+            "nextPickupText": "Next trash and recycling pickup is Wednesday, April 8",
+            "holidayText": "Pickup moved +2 days late for Spring Holiday",
+        })
+
+    def test_plural_and_early_shift_use_the_given_verified_provider_value(self):
+        pickup = Pickup(date(2026, 4, 8), recycling=False, holiday_shift_days=-1)
+        state = format_widget_state(
+            pickup, now=datetime(2026, 4, 7, 9, tzinfo=self.zone), timezone=self.zone, tier="free",
+        )
+        self.assertEqual(state["nextPickupText"], "Next trash pickup is Wednesday, April 8")
+        self.assertEqual(state["holidayText"], "Pickup moved -1 day early for the holiday")
+
+    def test_zero_shift_has_no_holiday_text(self):
+        pickup = Pickup(date(2026, 4, 8), holiday_shift_days=0, holiday_name="Spring Holiday")
+        state = format_widget_state(
+            pickup, now=datetime(2026, 4, 7, 9, tzinfo=self.zone), timezone=self.zone, tier="free",
+        )
+        self.assertIsNone(state["holidayText"])
+
+    def test_free_widget_is_idle_until_activation_then_expires_at_nine(self):
+        before = format_widget_state(
+            self.pickup, now=datetime(2026, 4, 7, 8, 59, tzinfo=self.zone), timezone=self.zone, tier="free",
+        )
+        self.assertEqual(before["status"], "idle")
+        self.assertEqual(before["pickupId"], "2026-04-08")
+        at_expiry = datetime(2026, 4, 8, 9, tzinfo=self.zone)
+        self.assertTrue(pickup_expired(self.pickup, at_expiry, self.zone))
+        expired = format_widget_state(self.pickup, now=at_expiry, timezone=self.zone, tier="free")
+        self.assertEqual(expired, {
+            "status": "idle", "recycling": False, "pickupId": None,
+            "nextPickupText": None, "holidayText": None,
+        })
+
+    def test_completion_requires_matching_pickup_id_and_active_window(self):
+        args = dict(now=datetime(2026, 4, 7, 10, tzinfo=self.zone), timezone=self.zone, tier="free")
+        stale = format_widget_state(self.pickup, completed_pickup_id="2026-04-01", **args)
+        done = format_widget_state(self.pickup, completed_pickup_id="2026-04-08", **args)
+        self.assertEqual(stale["status"], "active")
+        self.assertEqual(done["status"], "completed")
+
+    def test_paid_custom_window_controls_active_transition(self):
+        args = dict(timezone=self.zone, tier="paid", custom_time="18:30", days_before=3)
+        before = format_widget_state(self.pickup, now=datetime(2026, 4, 5, 18, 29, tzinfo=self.zone), **args)
+        active = format_widget_state(self.pickup, now=datetime(2026, 4, 5, 18, 30, tzinfo=self.zone), **args)
+        self.assertEqual(before["status"], "idle")
+        self.assertEqual(active["status"], "active")
+
+    def test_missing_pickup_returns_empty_idle_payload(self):
+        state = format_widget_state(None, now=datetime(2026, 4, 7, 9, tzinfo=self.zone), timezone=self.zone, tier="free")
+        self.assertEqual(state, {
+            "status": "idle", "recycling": False, "pickupId": None,
+            "nextPickupText": None, "holidayText": None,
+        })
+
+
+if __name__ == "__main__":
+    unittest.main()
