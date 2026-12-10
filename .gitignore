@@ -1,0 +1,12 @@
+.env
+.env.*
+.aws/
+.ask/
+.local/
+*.local.json
+*.pem
+*.key
+__pycache__/
+*.py[cod]
+.DS_Store
+dist/

@@ -1,0 +1,76 @@
+{
+  "type": "APL",
+  "version": "1.9",
+  "extensions": [{"name": "DataStore", "uri": "alexaext:datastore:10"}],
+  "settings": {
+    "DataStore": {
+      "dataBindings": [{
+        "namespace": "WasteReminder",
+        "key": "state",
+        "dataBindingName": "reminder",
+        "dataType": "OBJECT"
+      }]
+    }
+  },
+  "mainTemplate": {
+    "items": [{
+      "type": "Frame",
+      "width": "100%",
+      "height": "100%",
+      "backgroundColor": "${reminder.status == 'active' ? '#FCE28C' : '#233647'}",
+      "item": {
+        "type": "Container",
+        "width": "100%",
+        "height": "100%",
+        "padding": "6vw",
+        "justifyContent": "spaceBetween",
+        "items": [
+          {
+            "type": "Text",
+            "text": "Waste collection",
+            "fontSize": "6vw",
+            "fontWeight": "500",
+            "color": "${reminder.status == 'active' ? '#263116' : '#E5EDEF'}"
+          },
+          {
+            "type": "Text",
+            "text": "${reminder.status == 'active' ? (reminder.recycling ? 'Take out the trash and recycling' : 'Take out the trash') : (reminder.status == 'completed' ? 'Done' : 'No active reminder')}",
+            "fontSize": "12vw",
+            "fontWeight": "700",
+            "color": "${reminder.status == 'active' ? '#19220E' : '#FFFFFF'}"
+          },
+          {
+            "type": "TouchWrapper",
+            "display": "${reminder.status == 'active' ? 'normal' : 'none'}",
+            "accessibilityLabel": "Mark done",
+            "role": "button",
+            "width": "100%",
+            "height": "52dp",
+            "onPress": [{
+              "type": "SendEvent",
+              "arguments": ["waste-reminder:complete"],
+              "flags": {"interactionMode": "INLINE"}
+            }],
+            "item": {
+              "type": "Frame",
+              "width": "100%",
+              "height": "100%",
+              "borderRadius": "14dp",
+              "backgroundColor": "#263116",
+              "item": {
+                "type": "Text",
+                "width": "100%",
+                "height": "100%",
+                "text": "Mark done",
+                "textAlign": "center",
+                "textAlignVertical": "center",
+                "fontSize": "18dp",
+                "color": "#FFFFFF"
+              }
+            }
+          }
+        ]
+      }
+    }]
+  }
+}

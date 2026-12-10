@@ -1,0 +1,26 @@
+{
+  "packageVersion": "1.0",
+  "packageType": "APL_PACKAGE",
+  "manifest": {
+    "id": "waste-reminder",
+    "version": "1.0.0",
+    "installStateChanges": "INFORM",
+    "presentationDefinitions": [{"url": "presentations/default.tpl"}],
+    "appliesTo": "${viewport.mode == 'HUB' && viewport.shape == 'RECTANGLE'}"
+  },
+  "publishingInformation": {
+    "schemaVersion": "1.0",
+    "locales": {
+      "en-US": [{
+        "targetViewport": "WIDGET_M",
+        "metadata": {
+          "name": "Waste Collection",
+          "description": "See when it's time to put the bins out.",
+          "keywords": ["trash", "recycling"],
+          "iconUri": "https://d3ozx4qyxcxwzd.cloudfront.net/default_icon.png",
+          "previews": ["https://d3ozx4qyxcxwzd.cloudfront.net/default_preview.png"]
+        }
+      }]
+    }
+  }
+}

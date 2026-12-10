@@ -1,0 +1,35 @@
+{
+  "manifest": {
+    "manifestVersion": "1.0",
+    "publishingInformation": {
+      "locales": {
+        "en-US": {
+          "name": "Waste Collection Widget PoC",
+          "summary": "A visual waste collection widget prototype.",
+          "description": "A development prototype for silent waste collection reminders on Echo Show.",
+          "examplePhrases": ["Alexa, open waste collection"]
+        }
+      },
+      "isAvailableWorldwide": false,
+      "distributionCountries": ["US"],
+      "testingInstructions": "Development prototype using synthetic states. Install and test the widget on an Echo Show."
+    },
+    "apis": {
+      "custom": {
+        "interfaces": [
+          {"type": "ALEXA_DATASTORE_PACKAGEMANAGER", "packages": [{"id": "waste-reminder"}]},
+          {"type": "ALEXA_DATA_STORE"},
+          {"type": "ALEXA_PRESENTATION_APL"},
+          {"type": "ALEXA_EXTENSION", "requestedExtensions": [{"uri": "alexaext:datastore:10"}]}
+        ]
+      }
+    },
+    "privacyAndCompliance": {
+      "allowsPurchases": false,
+      "usesPersonalInfo": false,
+      "isChildDirected": false,
+      "isExportCompliant": true,
+      "containsAds": false
+    }
+  }
+}
