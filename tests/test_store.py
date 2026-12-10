@@ -1,0 +1,79 @@
+import unittest
+from copy import deepcopy
+from decimal import Decimal
+
+from backend.store import DynamoStore
+
+
+class ServiceError(Exception):
+    def __init__(self, code):
+        self.response = {"Error": {"Code": code}}
+
+
+class FakeTable:
+    def __init__(self):
+        self.items = {}
+        self.calls = []
+        self.error = None
+
+    def get_item(self, **kwargs):
+        self.calls.append(kwargs)
+        item = self.items.get(kwargs["Key"]["userId"])
+        return {"Item": deepcopy(item)} if item is not None else {}
+
+    def put_item(self, **kwargs):
+        self.calls.append(kwargs)
+        if self.error:
+            raise self.error
+        item = kwargs["Item"]
+        current = self.items.get(item["userId"])
+        expected = kwargs.get("ExpressionAttributeValues", {}).get(":revision")
+        if (expected is None and current is not None) or (expected is not None and (current is None or current.get("revision") != expected)):
+            raise ServiceError("ConditionalCheckFailedException")
+        self.items[item["userId"]] = deepcopy(item)
+        return {}
+
+    def scan(self, **kwargs):
+        self.calls.append(kwargs)
+        if not kwargs.get("ExclusiveStartKey"):
+            return {"Items": [{"userId": "a", "revision": Decimal(1)}], "LastEvaluatedKey": {"userId": "a"}}
+        return {"Items": [{"userId": "b", "revision": Decimal(2)}]}
+
+
+class StoreTests(unittest.TestCase):
+    def setUp(self):
+        self.table = FakeTable()
+        self.store = DynamoStore(self.table)
+
+    def test_empty_and_consistent_read(self):
+        self.assertEqual(self.store.get("a"), {"userId": "a", "revision": 0})
+        self.assertTrue(self.table.calls[-1]["ConsistentRead"])
+
+    def test_create_update_and_stale_snapshot(self):
+        empty = self.store.get("a")
+        updated = {"userId": "a", "revision": 99, "date": "2026-12-10"}
+        before = deepcopy((empty, updated))
+        self.assertTrue(self.store.put(empty, updated))
+        self.assertEqual((empty, updated), before)
+        self.assertFalse(self.store.put(empty, updated))
+        current = self.store.get("a")
+        self.assertEqual(current["revision"], 1)
+        self.assertTrue(self.store.put(current, {"userId": "a", "date": "2026-12-11"}))
+        self.assertFalse(self.store.put(current, updated))
+        self.assertEqual(self.store.get("a")["revision"], 2)
+
+    def test_other_errors_propagate_and_ids_must_match(self):
+        with self.assertRaises(ValueError):
+            self.store.put({"userId": "a", "revision": 0}, {"userId": "b"})
+        self.table.error = ServiceError("ThrottlingException")
+        with self.assertRaises(ServiceError):
+            self.store.put({"userId": "a", "revision": 0}, {"userId": "a"})
+
+    def test_scan_all_pages_with_consistent_reads(self):
+        self.assertEqual(list(self.store.users()), [{"userId": "a", "revision": Decimal(1)}, {"userId": "b", "revision": Decimal(2)}])
+        self.assertTrue(all(call["ConsistentRead"] for call in self.table.calls))
+        self.assertEqual(self.table.calls[1]["ExclusiveStartKey"], {"userId": "a"})
+
+
+if __name__ == "__main__":
+    unittest.main()
