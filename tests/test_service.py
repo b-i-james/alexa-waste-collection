@@ -3,6 +3,7 @@ from copy import deepcopy
 from datetime import datetime
 import json
 from unittest.mock import Mock, patch
+from types import SimpleNamespace
 
 from backend import service
 
@@ -73,6 +74,36 @@ class ServiceTests(unittest.TestCase):
     def test_idle_widget_can_tell_when_address_has_not_been_saved(self):
         state = service.widget_state({}, FIRST, ACTIVE)
         self.assertFalse(state["addressConfigured"])
+
+    def test_legacy_pickup_rows_default_to_trash_and_no_food_yard(self):
+        state = service.widget_state(self.store.user, FIRST, ACTIVE)
+        self.assertTrue(state["garbage"])
+        self.assertFalse(state["foodYard"])
+
+    def test_recycling_only_and_food_yard_only_dates_do_not_speak_trash_routine(self):
+        for material_row in (
+            {"date": "2026-12-10", "garbage": False, "recycling": True},
+            {"date": "2026-12-10", "garbage": False, "foodYard": True},
+        ):
+            with self.subTest(material_row=material_row):
+                self.store.user["profile"]["pickups"] = [material_row]
+                self.assertIsNone(self.app.pickup_routine(USER, FIRST, PICKUP_DAY))
+
+    def test_calendar_refresh_keeps_recent_past_but_discards_old_and_stale_future_rows(self):
+        schedule = SimpleNamespace(prem_code="prem", pickups=(
+            SimpleNamespace(date=service.date(2026, 12, 17), garbage=True,
+                            recycling=False, food_yard=True, holiday_shift_days=None, holiday_name=None),
+        ))
+        old_rows = [
+            {"date": "2026-12-03", "recycling": True},
+            {"date": "2026-10-01", "garbage": True},
+            {"date": "2026-12-24", "garbage": True},
+        ]
+        result = service.calendar_fields(schedule, ACTIVE, old_rows)
+        self.assertEqual(result["pickups"], [
+            {"date": "2026-12-03", "garbage": True, "recycling": True, "foodYard": False},
+            {"date": "2026-12-17", "garbage": True, "recycling": False, "foodYard": True},
+        ])
 
     def test_pickup_routine_uses_actual_local_pickup_day_and_existing_acknowledgement(self):
         self.assertEqual(self.app.pickup_routine(USER, FIRST, PICKUP_DAY),

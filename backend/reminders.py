@@ -22,6 +22,8 @@ class Pickup:
     recycling: bool = False
     holiday_shift_days: int | None = None
     holiday_name: str | None = None
+    garbage: bool = True
+    food_yard: bool = False
 
     @property
     def pickup_id(self) -> str:
@@ -158,24 +160,59 @@ def _idle_payload(pickup: Pickup | None = None) -> dict:
         return {
             "status": "idle",
             "recycling": False,
+            "garbage": False,
+            "foodYard": False,
             "pickupId": None,
             "nextPickupText": None,
             "pickupDateText": None,
             "holidayText": None,
+            "binStages": {name: "closed" for name in ("trash", "recycling", "foodYard")},
+            "pickupScopeText": None, "pickupActionText": None, "pickupDoneText": None,
         }
     day = pickup.actual_date
     date_text = f"{day:%A, %B} {day.day}"
-    waste = "trash and recycling" if pickup.recycling else "trash"
+    materials = _materials(pickup)
+    waste = _material_phrase(materials)
+    action = _action_phrase(materials)
     return {
         "status": "idle",
         "recycling": pickup.recycling,
+        "garbage": pickup.garbage,
+        "foodYard": pickup.food_yard,
         "pickupId": pickup.pickup_id,
         "nextPickupText": f"Next {waste} pickup is {date_text}",
         "pickupDateText": date_text,
         "pickupWeekdayText": day.strftime("%A"),
         "pickupMonthDayText": f"{day:%B} {day.day}",
         "holidayText": _holiday_text(pickup),
+        "pickupScopeText": f"Next {waste} pickup",
+        "pickupActionText": action,
+        "pickupDoneText": f"Done taking out {waste}",
+        "binStages": {name: "closed" for name in ("trash", "recycling", "foodYard")},
     }
+
+
+def _materials(pickup: Pickup) -> tuple[str, ...]:
+    return tuple(name for name, due in (("trash", pickup.garbage), ("recycling", pickup.recycling), ("foodYard", pickup.food_yard)) if due)
+
+
+def _material_phrase(materials: tuple[str, ...]) -> str:
+    labels = {"trash": "trash", "recycling": "recycling", "foodYard": "food and yard waste"}
+    names = [labels[name] for name in materials]
+    if len(names) <= 1:
+        return names[0] if names else "waste"
+    if len(names) == 2:
+        return f"{names[0]} and {names[1]}"
+    return f"{', '.join(names[:-1])}, and {names[-1]}"
+
+
+def _action_phrase(materials: tuple[str, ...]) -> str:
+    phrases = {"trash": "the trash", "recycling": "recycling", "foodYard": "food and yard waste"}
+    names = [phrases[name] for name in materials]
+    if len(names) <= 1:
+        return f"Take out {names[0]}" if names else "No bins due"
+    joined = f"{', '.join(names[:-1])}, and {names[-1]}" if len(names) > 2 else f"{names[0]} and {names[1]}"
+    return f"Take out {joined}"
 
 
 def format_widget_state(
@@ -188,6 +225,7 @@ def format_widget_state(
     days_before: int = 1,
     self_hosted: bool = False,
     completed_pickup_id: str | None = None,
+    previous_pickups: tuple[Pickup, ...] | list[Pickup] = (),
 ) -> dict:
     """Format widget state for the selected next pickup.
 
@@ -228,4 +266,25 @@ def format_widget_state(
         payload["status"] = (
             "completed" if completed_pickup_id == pickup.pickup_id else "active"
         )
+    # Stage changes use local wall-clock instants, converted through UTC so
+    # transitions remain correct across daylight saving changes.
+    stage_names = {"trash": pickup.garbage, "recycling": pickup.recycling, "foodYard": pickup.food_yard}
+    stages = {name: "closed" for name in stage_names}
+    for name, due in stage_names.items():
+        if not due:
+            continue
+        prior_dates = [item.actual_date for item in previous_pickups if item.actual_date < pickup.actual_date and getattr(item, {"trash": "garbage", "recycling": "recycling", "foodYard": "food_yard"}[name])]
+        if prior_dates:
+            start = _aware_local_datetime(max(prior_dates), time(9), zone)
+            if start < activation:
+                elapsed = activation.timestamp() - start.timestamp()
+                peek_at = datetime.fromtimestamp(start.timestamp() + elapsed * 0.5, tz=zone)
+                open_at = datetime.fromtimestamp(start.timestamp() + elapsed * 0.9, tz=zone)
+                if local_now.timestamp() >= open_at.timestamp():
+                    stages[name] = "open"
+                elif local_now.timestamp() >= peek_at.timestamp():
+                    stages[name] = "peeking"
+        if local_now >= activation:
+            stages[name] = "open"
+    payload["binStages"] = stages
     return payload

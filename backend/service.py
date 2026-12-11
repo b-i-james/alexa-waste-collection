@@ -28,13 +28,15 @@ def next_pickup(profile, now):
     local = now.astimezone(ZONE)
     today = local.date()
     earliest = today + timedelta(days=int(local.time() >= time(9)))
-    for row in profile.get("pickups", []):
+    for row in sorted(profile.get("pickups", []), key=lambda item: item["date"]):
         pickup_date = date.fromisoformat(row["date"])
         if pickup_date >= earliest:
             return reminders.Pickup(
-                pickup_date, row["recycling"],
+                pickup_date, recycling=bool(row.get("recycling", False)),
                 holiday_shift_days=int(row.get("holidayShiftDays") or 0),
                 holiday_name=row.get("holidayName"),
+                garbage=bool(row.get("garbage", True)),
+                food_yard=bool(row.get("foodYard", False)),
             )
     return None
 
@@ -50,9 +52,13 @@ def widget_state(record, device_id, now, *, self_hosted=False):
         custom_time=profile.get("alertTime", "09:00"),
         days_before=int(profile.get("daysBefore", 1)),
         completed_pickup_id=completed,
+        previous_pickups=[reminders.Pickup(
+            date.fromisoformat(row["date"]), recycling=bool(row.get("recycling", False)),
+            garbage=bool(row.get("garbage", True)), food_yard=bool(row.get("foodYard", False)),
+        ) for row in profile.get("pickups", [])],
     )
     state["addressConfigured"] = bool(profile.get("premCode"))
-    if pickup and premium and profile.get("choreNames"):
+    if pickup and pickup.garbage and premium and profile.get("choreNames"):
         name = rotation.assignee(
             pickup.actual_date, date.fromisoformat(profile["choreAnchor"]),
             profile["choreNames"], holiday_shift_days=pickup.holiday_shift_days or 0,
@@ -62,15 +68,27 @@ def widget_state(record, device_id, now, *, self_hosted=False):
     return state
 
 
-def calendar_fields(schedule, now):
-    rows = []
+def calendar_fields(schedule, now, previous_rows=()):
+    rows_by_date = {}
     for pickup in schedule.pickups:
-        row = {"date": pickup.date.isoformat(), "recycling": pickup.recycling}
+        row = {"date": pickup.date.isoformat(), "garbage": bool(pickup.garbage),
+               "recycling": bool(pickup.recycling), "foodYard": bool(pickup.food_yard)}
         if pickup.holiday_shift_days:
             row["holidayShiftDays"] = pickup.holiday_shift_days
             if pickup.holiday_name:
                 row["holidayName"] = pickup.holiday_name
-        rows.append(row)
+        rows_by_date[row["date"]] = row
+    today = now.astimezone(ZONE).date()
+    earliest_history = today - timedelta(days=35)
+    for old in previous_rows:
+        old_date = date.fromisoformat(old["date"])
+        if earliest_history <= old_date < today:
+            rows_by_date.setdefault(old_date.isoformat(), {
+                "date": old_date.isoformat(), "garbage": bool(old.get("garbage", True)),
+                "recycling": bool(old.get("recycling", False)),
+                "foodYard": bool(old.get("foodYard", False)),
+            })
+    rows = sorted(rows_by_date.values(), key=lambda row: row["date"])
     return {
         "premCode": schedule.prem_code,
         "pickups": sorted(rows, key=lambda row: row["date"]),
@@ -168,8 +186,9 @@ class WasteService:
         def update(current):
             profile = current.get("profile", {})
             changed_address = profile.get("premCode") != calendar["premCode"]
+            merged_calendar = calendar_fields(schedule, now, () if changed_address else profile.get("pickups", []))
             reset = {"completedBy": {}, "delivered": {}} if changed_address else {}
-            return current | {"profile": profile | calendar} | reset
+            return current | {"profile": profile | merged_calendar} | reset
 
         self.change(user_id, update)
 
@@ -227,7 +246,8 @@ class WasteService:
         record = self.store.get(user_id)
         state = widget_state(record, device_id, now, self_hosted=self.self_hosted)
         today = now.astimezone(ZONE).date().isoformat()
-        if state.get("status") != "active" or state.get("pickupId") != today:
+        if (state.get("status") != "active" or state.get("pickupId") != today
+                or not state.get("garbage", True)):
             return None
         waste = "trash and recycling" if state["recycling"] else "trash"
         return f"Don't forget to take out the {waste}!"
