@@ -27,11 +27,24 @@ class InvocationBoundaryTests(unittest.TestCase):
 
     def test_operator_accepts_only_exact_test_commands(self):
         with patch.dict(os.environ, {"WASTE_TABLE_NAME": "table", "WASTE_WIDGET_TEST_ENABLED": "true"}), patch.object(handler, "service") as service, patch.object(handler.widget_test, "command", return_value={"status": "active"}) as command:
-            for event in ({"action": handler.TICK_EVENT}, {"action": "widget-test", "command": "fire", "extra": 1}, {}):
+            widget_action = {"action": "widget-test"}
+            target = "1" * 64
+            for event in (
+                {"action": handler.TICK_EVENT}, {},
+                widget_action | {"command": "fire", "extra": 1},
+                widget_action | {"command": "fire", "expectedTargetHash": target},
+                widget_action | {"command": "pair"},
+                widget_action | {"command": "pair-install", "expectedTargetHash": "invalid"},
+            ):
                 self.assertEqual(handler.operator_handler(event, None), {"status": "invalid"})
             service.assert_not_called()
             self.assertEqual(handler.operator_handler({"action": "widget-test", "command": "fire"}, None), {"status": "active"})
             command.assert_called_once()
+            for verb in ("pair", "pair-install"):
+                with self.subTest(verb=verb):
+                    event = widget_action | {"command": verb, "expectedTargetHash": target}
+                    self.assertEqual(handler.operator_handler(event, None), {"status": "active"})
+                    self.assertEqual(command.call_args.args[1::2], (verb, target))
 
     def test_alexa_skill_id_remains_required(self):
         with patch.dict(os.environ, {"ALEXA_SKILL_ID": "expected"}), patch.object(handler, "service") as service:
@@ -53,9 +66,15 @@ class InvocationBoundaryTests(unittest.TestCase):
     def test_settings_erasure_is_scoped_to_authorized_account(self):
         app = Mock()
         event = {"type": handler.USER_EVENT, "token": handler.settings.TOKEN, "arguments": ["settings:erase-all"]}
-        result = handler.settings_event(app, event, {}, "account", "show", None)
-        app.erase_household.assert_called_once_with("account")
-        self.assertTrue(result["response"]["directives"][0]["datasources"]["settings"]["dataErased"])
+        for pending in (False, True):
+            with self.subTest(pending=pending):
+                app.reset_mock()
+                app.erase_household.return_value = pending
+                result = handler.settings_event(app, event, {}, "account", "show", None)
+                app.erase_household.assert_called_once_with("account")
+                data = result["response"]["directives"][0]["datasources"]["settings"]
+                self.assertTrue(data["dataErased"])
+                self.assertEqual("Display cleanup is pending." in data["notice"], pending)
 
     def test_skill_package_uses_alexa_endpoint_for_lifecycle_events(self):
         source = Path("skill-package/skill.json")

@@ -81,12 +81,16 @@ def dismiss(app, user_id, device_id, pickup_id, now):
     return app.change(CONTROL_KEY, clear)
 
 
+def valid_target_hash(value):
+    return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
+
+
 def command(app, verb, now, expected_target_hash=None):
     if not app.widget_tests:
         return {"status": "disabled"}
 
     if verb in {"pair", "pair-install"}:
-        if not isinstance(expected_target_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_target_hash):
+        if not valid_target_hash(expected_target_hash):
             return {"status": "invalid"}
         source = "install" if verb == "pair-install" else "settings"
 

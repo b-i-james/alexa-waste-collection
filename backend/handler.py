@@ -198,14 +198,19 @@ def settings_event(app, request, system, user_id, device_id, now, *, notice=""):
                 notice = "Address, schedule and chore names cleared."
             elif command == "settings:erase-all" and not values:
                 try:
-                    app.erase_household(user_id)
+                    cleanup_pending = app.erase_household(user_id)
                 except RuntimeError:
                     notice = "Deletion could not finish. Please try again."
                 else:
-                    return settings.render({
-                        "dataErased": True,
-                        "notice": "Saved Garbage Day data was deleted. Remove old Garbage Day widgets from your Shows. Disable and re-enable the skill to start again.",
-                    })
+                    if cleanup_pending is not None:
+                        notice = "Saved Garbage Day data was deleted."
+                        if cleanup_pending:
+                            notice += " Display cleanup is pending. Remove any old Garbage Day widgets that remain."
+                        return settings.render({
+                            "dataErased": True,
+                            "notice": notice + " Disable and re-enable the skill to start again.",
+                        })
+                    notice = "This deletion request expired. Open Garbage Day to try again."
             elif command == "settings:done" and len(values) == 2:
                 app.complete_and_publish(user_id, device_id, values[0], now)
                 alert_only = values[1] is True
@@ -228,11 +233,23 @@ def settings_event(app, request, system, user_id, device_id, now, *, notice=""):
 
 
 def operator_handler(event, _context):
-    if not isinstance(event, dict) or event.keys() != {"action", "command"} or event.get("action") != "widget-test" or event.get("command") not in ("pair", "pair-install", "status", "fire", "cancel"):
+    if not isinstance(event, dict) or event.get("action") != "widget-test":
+        return {"status": "invalid"}
+    verb = event.get("command")
+    keys = {"action", "command"}
+    expected_target_hash = None
+    if verb in ("pair", "pair-install"):
+        keys.add("expectedTargetHash")
+        expected_target_hash = event.get("expectedTargetHash")
+        if not widget_test.valid_target_hash(expected_target_hash):
+            return {"status": "invalid"}
+    elif verb not in ("status", "fire", "cancel"):
+        return {"status": "invalid"}
+    if event.keys() != keys:
         return {"status": "invalid"}
     if not os.getenv("WASTE_TABLE_NAME") or os.getenv("WASTE_WIDGET_TEST_ENABLED") != "true":
         return {"status": "disabled"}
-    return widget_test.command(service(), event["command"], datetime.now(timezone.utc))
+    return widget_test.command(service(), verb, datetime.now(timezone.utc), expected_target_hash)
 
 
 def scheduler_handler(event, _context):

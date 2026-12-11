@@ -172,6 +172,21 @@ class ServiceTests(unittest.TestCase):
                 self.store.user["profile"]["pickups"] = [material_row]
                 self.assertIsNone(self.app.pickup_routine(USER, FIRST, PICKUP_DAY))
 
+    def test_failed_household_write_does_not_stop_the_shared_refresh(self):
+        first = self.store.user
+        second = first | {"userId": "next-household", "profile": {}}
+        now = ACTIVE + timedelta(hours=6)
+        with (
+            patch.object(self.store, "users", return_value=[first, second]),
+            patch.object(self.store, "put", side_effect=RuntimeError("write rejected")),
+            patch.object(self.app, "refresh_calendar", return_value={}),
+            patch.object(self.app, "publish") as publish,
+            self.assertLogs(service.LOGGER, level="WARNING") as logs,
+        ):
+            self.app.tick(now)
+        publish.assert_called_once_with("next-household", now)
+        self.assertNotIn("write rejected", " ".join(logs.output))
+
     def test_calendar_refresh_keeps_recent_past_but_discards_old_and_stale_future_rows(self):
         schedule = SimpleNamespace(prem_code="prem", pickups=(
             SimpleNamespace(date=service.date(2026, 12, 17), garbage=True,
