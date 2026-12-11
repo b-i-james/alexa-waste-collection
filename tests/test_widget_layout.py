@@ -27,6 +27,7 @@ class WidgetLayoutTests(unittest.TestCase):
         cls.buttons = {item["id"]: item for item in cls.footer["items"]}
 
     def test_pickup_date_remains_available_in_relative_and_legacy_views(self):
+        self.assertIn("reminder.pickupScopeText ||", self.text["pickupScope"]["text"])
         self.assertIn("Next trash and recycling pickup", self.text["pickupScope"]["text"])
         heading = self.text["pickupDay"]
         self.assertIn("pickupRelativeText || reminder.pickupWeekdayText", heading["text"])
@@ -57,7 +58,7 @@ class WidgetLayoutTests(unittest.TestCase):
     def test_manifest_and_widget_use_garbage_day_branding(self):
         manifest = json.loads((PACKAGE / "manifest.json").read_text())
         self.assertEqual(manifest["manifest"]["id"], "waste-reminder")
-        self.assertEqual(manifest["manifest"]["version"], "1.5.0")
+        self.assertEqual(manifest["manifest"]["version"], "1.6.0")
         metadata = manifest["publishingInformation"]["locales"]["en-US"][0]["metadata"]
         self.assertEqual(metadata["name"], "Garbage Day")
         self.assertEqual(self.header["items"][0]["text"], "Garbage Day")
@@ -70,7 +71,9 @@ class WidgetLayoutTests(unittest.TestCase):
         self.assertGreaterEqual(holiday["maxLines"], 3)
 
     def test_active_reminder_and_immediate_completion_contract(self):
+        self.assertIn("reminder.pickupActionText ||", self.text["turnTitle"]["text"])
         self.assertIn("Take out the trash and recycling", self.text["turnTitle"]["text"])
+        self.assertIn("reminder.pickupDoneText ||", self.text["completionDetail"]["text"])
         button = self.buttons["completePickup"]
         command, = button["onPress"]
         self.assertIn("active && reminder.pickupId", button["display"])
@@ -81,6 +84,20 @@ class WidgetLayoutTests(unittest.TestCase):
         self.assertEqual(self.text["completionTitle"]["text"], "Done")
         for operation in ("Speak", "AutoPage", "AnimateItem"):
             self.assertNotIn(operation, json.dumps(self.document))
+
+    def test_due_bin_stage_images_use_stage_sprite_and_only_render_for_present_keys(self):
+        row = next(item for item in self.body["items"] if item.get("id") == "binStageIcons")
+        images = {item["id"]: item for item in row["items"]}
+        self.assertEqual(set(images), {"trashBinStage", "recyclingBinStage", "foodYardBinStage"})
+        base = "https://raw.githubusercontent.com/b-i-james/alexa-waste-collection/d505e71c1e0449feb5c682724a36f60e5655436d/assets/bins/"
+        for key, filename in (("trash", "trash"), ("recycling", "recycling"), ("foodYard", "foodYard")):
+            image = images[f"{key}BinStage"]
+            self.assertEqual(image["type"], "Image")
+            self.assertEqual(image["source"], f"{base}{filename}-${{reminder.binStages.{key}}}.png")
+            self.assertEqual(image["display"], f"${{reminder.binStages && reminder.binStages.{key} ? 'normal' : 'none'}}")
+            self.assertEqual((image["width"], image["height"]), ("40dp", "40dp"))
+        self.assertEqual(row["height"], "44dp")
+        self.assertIn("reminder.binStages", row["display"])
 
     def test_primary_and_holiday_text_have_widget_contrast(self):
         for surface in ("#142620", "#90261B"):
