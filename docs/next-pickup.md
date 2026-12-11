@@ -18,6 +18,8 @@ The widget leads with the collection day or **Today** and **Tomorrow** when the 
 
 Each bin stays closed for the first half of the time between its collections, then cracks open. It opens wider at 90% or when the reminder begins, whichever comes first. If Seattle has yet to provide a previous collection date for that bin, it opens when the reminder begins. The artwork is served from the public repository at a pinned commit. The image URLs contain only bin types and lid poses.
 
+The alert header reads **It's Garbage Day!**. Once Alexa accepts **Mark done**, a brief silent check and confetti overlay confirms the action while schedule data updates independently. A provider can supply its own short display names for trash, recycling, and food and yard waste. A stream absent from a date stays out of the reminder and the illustrated bin row.
+
 The layout follows the glanceable text hierarchy in Alexa's calendar template and the single footer action from its action template. For supported models, still test on real hardware at the distance where people use their Show. Confirm the on-screen keyboard, reading order, silent touch, and time to show Done. The authoring and web previews can verify the layout but cannot measure physical readability or delivery. [Alexa widget templates](https://developer.amazon.com/en-US/alexa/alexa-haus/widget-responsive-templates) · [Design and accessibility guidelines](https://developer.amazon.com/en-US/alexa/alexa-haus/widget-guidelines)
 
 ## Prominence on Echo Show

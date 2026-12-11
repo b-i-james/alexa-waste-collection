@@ -196,7 +196,7 @@ class WasteService:
             changed_address = profile.get("premCode") != schedule.prem_code
             merged_calendar = calendar_fields(schedule, now, () if changed_address else profile.get("pickups", []))
             reset = {"completedBy": {}, "delivered": {}} if changed_address else {}
-            return current | {"profile": profile | merged_calendar} | reset
+            return current | {"profile": profile | {"materialNames": {}} | merged_calendar} | reset
 
         self.change(user_id, update)
 
@@ -279,7 +279,7 @@ class WasteService:
                 except seattle.SeattleProviderError:
                     LOGGER.warning("Seattle schedule refresh failed.")
                 else:
-                    updated = current | {"profile": profile | refreshed}
+                    updated = current | {"profile": profile | {"materialNames": {}} | refreshed}
                     if not self.store.put(current, updated):
                         continue
             self.publish(current["userId"], now)

@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 import json
 import logging
 import os
+from time import perf_counter
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -195,20 +196,27 @@ def lambda_handler(event, _context):
             "shouldEndSession": True,
         }}
     if request_type == USER_EVENT and args[:1] == [COMPLETE_EVENT]:
+        started = perf_counter()
         response = silent(request_type)
         if len(args) != 2 or not isinstance(args[1], str) or not args[1]:
             LOGGER.info("Ignored widget completion without a pickup ID.")
             return response
         refresh_entitlement(app, system, user_id, now)
         if app.complete_and_publish(user_id, device_id, args[1], now):
+            LOGGER.info("Widget acknowledgement handled in %.0f ms", (perf_counter() - started) * 1000)
             if request.get("presentationUri"):
                 response["response"]["directives"] = [{
                     "type": "Alexa.Presentation.APL.ExecuteCommands",
                     "presentationUri": request["presentationUri"],
-                    "commands": [{
-                        "type": "SetValue", "componentId": "wasteReminder",
-                        "property": "completedPickupId", "value": args[1],
-                    }],
+                    "commands": [
+                        {"type": "SetValue", "componentId": "wasteReminder",
+                         "property": "completedPickupId", "value": args[1]},
+                        {"type": "SetValue", "componentId": "wasteReminder",
+                         "property": "celebrating", "value": True},
+                        {"type": "Idle", "delay": 650},
+                        {"type": "SetValue", "componentId": "wasteReminder",
+                         "property": "celebrating", "value": False},
+                    ],
                 }]
         return response
     if request_type == USER_EVENT and args == [SETTINGS_EVENT]:

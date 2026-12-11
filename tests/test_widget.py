@@ -114,12 +114,15 @@ class WidgetTests(unittest.TestCase):
         directive, = result.pop("directives")
         self.assertEqual(result, {"shouldEndSession": True})
         self.assertEqual(directive["presentationUri"], "widget://fixture")
-        command, = directive["commands"]
+        command, show, pause, hide = directive["commands"]
         document = json.loads((PACKAGE / "documents/document.json").read_text())
         layout = document["mainTemplate"]["items"][0]
         self.assertEqual(command["componentId"], layout["id"])
         self.assertEqual(command["property"], layout["bind"][0]["name"])
         self.assertEqual(command["value"], "2026-12-10")
+        self.assertEqual((show["property"], show["value"]), ("celebrating", True))
+        self.assertEqual(pause, {"type": "Idle", "delay": 650})
+        self.assertEqual((hide["property"], hide["value"]), ("celebrating", False))
 
     def test_pickup_routine_intent_returns_plain_text_without_opening_settings(self):
         event = deepcopy(USER_EVENT)
