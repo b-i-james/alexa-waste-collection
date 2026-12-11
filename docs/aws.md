@@ -53,7 +53,7 @@ Roll out in this order, with the refresh schedule disabled during cutover:
 
 1. Package the new code with `python3 scripts/package.py --us-pilot`; provision the two new functions and roles above, including environment settings, encryption access and 7-day log groups. Upload the package and set their handlers before directing any invocations to them.
 2. Update the state stack's `SchedulerFunctionArn` parameter to the scheduler function ARN and `SchedulerRoleArn` to its restricted role, with `EnableRefresh=false`. The renamed parameter replaces `WidgetFunctionArn`; provide the new value explicitly when updating the stack. Confirm the disabled schedule targets the scheduler ARN.
-3. Expand the deploy role to the three named functions as below. Run the deploy workflow only after both new functions exist; it updates and waits for each function, ending with Alexa. An interruption can leave versions mixed, so inspect update status for all three and rerun before re-enabling the schedule.
+3. Expand the code-update role to the three named functions as below. Run the deploy workflow after both new functions exist. It submits updates ending with Alexa and prints only the status and code checksum. Use an authorized AWS account to verify all three updates completed before re-enabling the schedule.
 4. Verify Alexa interaction and the operator's `python3 scripts/widget_test.py status`, including that each principal is denied access to the other function ARNs. Enable the schedule, confirm a successful scheduler invocation, and verify the existing Alexa widget continues to respond. Restrict legacy grants as above. The test command now targets the dedicated operator function; it will fail until provisioning and its IAM grant are complete.
 
 For the optional KMS key, set `ProviderConfigRoleName` to the Alexa execution role and `SchedulerProviderConfigRoleName` to the scheduler execution role. The stack grants their respective key-scoped KMS actions above, constrained by `kms:EncryptionContext:application = alexa-waste-collection`. Check and remove any broader legacy grants. Never share the Scheduler invocation role as a Lambda execution role.
@@ -88,7 +88,7 @@ For the optional KMS key, set `ProviderConfigRoleName` to the Alexa execution ro
      "Version": "2012-10-17",
      "Statement": [{
        "Effect": "Allow",
-       "Action": ["lambda:UpdateFunctionCode", "lambda:GetFunctionConfiguration"],
+       "Action": "lambda:UpdateFunctionCode",
        "Resource": [
        "arn:aws:lambda:us-east-1:123456789012:function:alexa-waste-collection-widget-poc",
        "arn:aws:lambda:us-east-1:123456789012:function:alexa-waste-collection-widget-scheduler",

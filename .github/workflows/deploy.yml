@@ -34,6 +34,8 @@ jobs:
       - name: Update dedicated Lambda functions
         run: |
           for function in alexa-waste-collection-widget-scheduler alexa-waste-collection-widget-operator alexa-waste-collection-widget-poc; do
-            aws lambda update-function-code --function-name "$function" --zip-file fileb://dist/lambda.zip
-            aws lambda wait function-updated --function-name "$function"
+            aws lambda update-function-code \
+              --function-name "$function" \
+              --zip-file fileb://dist/lambda.zip \
+              --query '{status:LastUpdateStatus,codeSha256:CodeSha256}'
           done
