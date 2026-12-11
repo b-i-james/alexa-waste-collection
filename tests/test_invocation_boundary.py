@@ -1,9 +1,11 @@
 """Each Lambda entry point accepts only its intended event class."""
 import os
+from pathlib import Path
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from backend import handler
+from scripts.package import skill_manifest
 
 
 class InvocationBoundaryTests(unittest.TestCase):
@@ -36,6 +38,37 @@ class InvocationBoundaryTests(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 handler.lambda_handler({"context": {"System": {"application": {"applicationId": "wrong"}}}}, None)
             service.assert_not_called()
+
+    def test_alexa_disable_uses_the_account_from_the_envelope_without_a_device(self):
+        timestamp = "2026-12-11T00:00:00Z"
+        event = {
+            "context": {"System": {"application": {"applicationId": "expected"}, "user": {"userId": "account"}}},
+            "request": {"type": handler.SKILL_DISABLED, "eventCreationTime": timestamp,
+                        "body": {"userInformationPersistenceStatus": "NOT_PERSISTED", "userId": "ignored"}},
+        }
+        with patch.dict(os.environ, {"ALEXA_SKILL_ID": "expected", "WASTE_TABLE_NAME": "test"}), patch.object(handler, "service") as service:
+            handler.lambda_handler(event, None)
+        service.return_value.skill_disabled.assert_called_once_with("account", "NOT_PERSISTED", timestamp)
+
+    def test_settings_erasure_is_scoped_to_authorized_account(self):
+        app = Mock()
+        event = {"type": handler.USER_EVENT, "token": handler.settings.TOKEN, "arguments": ["settings:erase-all"]}
+        result = handler.settings_event(app, event, {}, "account", "show", None)
+        app.erase_household.assert_called_once_with("account")
+        self.assertTrue(result["response"]["directives"][0]["datasources"]["settings"]["dataErased"])
+
+    def test_skill_package_uses_alexa_endpoint_for_lifecycle_events(self):
+        source = Path("skill-package/skill.json")
+        prefix = "arn:aws:lambda:us-east-1:123456789012:function:"
+        arn = prefix + "my-alexa-handler"
+        manifest = skill_manifest(source, arn)["manifest"]
+        self.assertEqual(manifest["events"]["endpoint"], {"uri": arn})
+        self.assertEqual(manifest["apis"]["custom"]["endpoint"], {"uri": arn})
+        self.assertEqual({row["eventName"] for row in manifest["events"]["subscriptions"]},
+                         {"SKILL_ENABLED", "SKILL_DISABLED"})
+        for name in ("alexa-waste-collection-widget-scheduler", "alexa-waste-collection-widget-operator"):
+            with self.assertRaises(ValueError):
+                skill_manifest(source, prefix + name)
 
 
 if __name__ == "__main__":

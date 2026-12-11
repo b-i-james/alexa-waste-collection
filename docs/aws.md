@@ -60,7 +60,7 @@ For the optional KMS key, set `ProviderConfigRoleName` to the Alexa execution ro
 
 ## Enable GitHub Actions OIDC
 
-1. In GitHub, create the `widget-poc` environment and restrict deployment branches to **main**.
+1. In GitHub, create the `widget-poc` environment and restrict deployment branches to **main**. Protect `main` with the Actions `test` check and an independent approving review. Apply the protections to administrators.
 2. In AWS IAM, create or reuse the GitHub OIDC provider `https://token.actions.githubusercontent.com` with audience `sts.amazonaws.com`.
 3. Create a deploy role with the trust and permissions below. Replace the AWS account placeholder. For forks, use the OIDC subject emitted by your repository. For the immutable format, replace both the GitHub names and their numeric owner and repository IDs. This role updates function code only. The workflow supplies no AWS access keys.
 
@@ -101,6 +101,8 @@ For the optional KMS key, set `ProviderConfigRoleName` to the Alexa execution ro
 4. Set the GitHub environment variable `AWS_DEPLOY_ROLE_ARN` to the deployment role ARN. Run **Deploy proof-of-concept Lambda** from `main` after CI is green. The workflow submits a code update. Verify **Last update status** in the Lambda console before testing end to end. [GitHub AWS OIDC guide](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)
 
 ## Encrypted provider configuration
+
+When packaging or importing the updated skill, set `WASTE_ALEXA_ENDPOINT_ARN` locally to the dedicated Alexa function ARN. The package puts that ARN in both the custom skill endpoint and the skill lifecycle event endpoint. Verify that a development skill disable event reaches the Alexa function before the beta. The Scheduler and test operator functions have separate handlers and never receive Alexa lifecycle events.
 
 The state stack can optionally create a dedicated customer-managed KMS key and grant the separated Lambda roles access as described above. The conditional `ProviderConfigKeyArn` output supplies the key ARN for application configuration. The stack update principal needs permission to create the key and attach the inline role policy. The key is retained on stack deletion or replacement: preserve it while ciphertext exists, and plan key retirement separately.
 

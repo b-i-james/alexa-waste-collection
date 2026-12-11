@@ -21,4 +21,6 @@ python3 scripts/package.py
 
 [Pickup settings, visibility, and deployment](docs/next-pickup.md) · [Synthetic widget test](docs/widget-test.md) · [AWS permissions and GitHub OIDC](docs/aws.md)
 
+[Privacy policy](https://b-i-james.github.io/alexa-waste-collection/privacy/)
+
 Keep addresses, Alexa configuration, and credentials outside Git. Files under `.local/` and `.ask/` are ignored. Licensed under [MIT](LICENSE), with [upstream notices](backend/THIRD_PARTY_NOTICES.md).

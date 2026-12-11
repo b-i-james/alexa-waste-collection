@@ -1,5 +1,6 @@
 import unittest
 from copy import deepcopy
+from datetime import datetime, timezone
 from unittest.mock import Mock
 
 from backend.service import WasteService
@@ -33,6 +34,12 @@ class Store:
 
     def release_delivery(self, user_id, lease):
         self.locked = False
+
+    def acquire_tick(self, now):
+        return True
+
+    def users(self):
+        return [self.get('alice')]
 
 
 class LifecycleTests(unittest.TestCase):
@@ -84,3 +91,19 @@ class LifecycleTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.app.erase_household('alice')
         self.assertIn('profile', self.store.get('alice'))
+
+    def test_disable_is_saved_during_delivery_then_erased_by_scheduler(self):
+        self.store.locked = True
+        timestamp = '2026-12-11T00:00:00Z'
+        self.app.skill_disabled('alice', 'NOT_PERSISTED', timestamp)
+        self.assertFalse(self.app.accepts_request('alice', '2026-12-11T01:00:00Z'))
+        self.assertIn('pendingLifecycle', self.store.get('alice'))
+        self.store.locked = False
+        self.app.tick(datetime(2026, 12, 11, 2, tzinfo=timezone.utc))
+        self.assertEqual(set(self.store.get('alice')), {'userId', 'revision', 'erased', 'lifecycleAt'})
+        self.assertNotIn('target', self.store.get('widget-test-control'))
+
+    def test_explicit_delete_replaces_cached_reminder_without_retaining_device(self):
+        self.app.erase_household('alice')
+        self.app.send_state.assert_called_once_with(['show'], {'status': 'setup', 'addressConfigured': False})
+        self.assertNotIn('devices', self.store.get('alice'))

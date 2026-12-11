@@ -15,7 +15,7 @@ class SettingsLayoutTests(unittest.TestCase):
         cls.header, cls.scroll = cls.shell['items']
         cls.form = cls.scroll['item']
         cls.items = cls.form['items']
-        cls.address = next(node for node in cls.items if node.get('type') == 'Container' and node.get('when') == '${!settings.alertOnly && !settings.setupStep}')
+        cls.address = next(node for node in cls.items if node.get('type') == 'Container' and node.get('when') == '${!settings.alertOnly && !settings.setupStep && !settings.dataErased}')
         cls.setup = next(node for node in cls.items if node.get('type') == 'Container' and node.get('when') == '${!settings.alertOnly && settings.setupStep}')
 
     def test_close_is_pinned_above_scroll_and_finishes_apl(self):
@@ -122,7 +122,7 @@ class SettingsLayoutTests(unittest.TestCase):
         option = options['items'][0]
         self.assertEqual(option['label'], '${data.label}')
         self.assertEqual(option['eventArguments'], "${['settings:setup-select', settings.setupStep, data.id]}")
-        self.assertEqual(self.address['when'], '${!settings.alertOnly && !settings.setupStep}')
+        self.assertEqual(self.address['when'], '${!settings.alertOnly && !settings.setupStep && !settings.dataErased}')
         headings = [node['text'] for node in self.setup['items'] if node.get('type') == 'Text']
         self.assertTrue(any("Choose your country" in text for text in headings))
         self.assertTrue(any("Choose your state or region" in text for text in headings))
@@ -189,6 +189,16 @@ class SettingsLayoutTests(unittest.TestCase):
     def test_settings_use_garbage_day_branding(self):
         title = next(node for node in self.header['items'] if node.get('type') == 'Text')
         self.assertEqual(title['text'], 'Garbage Day')
+
+    def test_household_deletion_requires_confirmation_and_allows_cancel(self):
+        open_delete = next(node for node in self.items if node.get('accessibilityLabel') == 'Delete all Garbage Day data')
+        self.assertEqual(open_delete['onPress']['type'], 'SetValue')
+        self.assertTrue(open_delete['onPress']['value'])
+        confirm = next(node for node in self.items if node.get('display') == "${ConfirmErase ? 'normal' : 'none'}")
+        _, erase, cancel = confirm['items']
+        self.assertEqual(erase['eventArguments'], ['settings:erase-all'])
+        self.assertEqual(confirm['when'], '${!settings.alertOnly && !settings.dataErased}')
+        self.assertFalse(cancel['onPress']['value'])
 
 
 if __name__ == '__main__':

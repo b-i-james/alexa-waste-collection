@@ -22,6 +22,8 @@ TICK_EVENT = "refresh-waste-reminders"
 USER_EVENT = "Alexa.Presentation.APL.UserEvent"
 INSTALLED = "Alexa.DataStore.PackageManager.UsagesInstalled"
 REMOVED = "Alexa.DataStore.PackageManager.UsagesRemoved"
+SKILL_ENABLED = "AlexaSkillEvent.SkillEnabled"
+SKILL_DISABLED = "AlexaSkillEvent.SkillDisabled"
 LOGGER = logging.getLogger(__name__)
 LOGGER.setLevel(logging.INFO)
 
@@ -194,6 +196,16 @@ def settings_event(app, request, system, user_id, device_id, now, *, notice=""):
             elif command == "settings:clear" and not values:
                 app.clear_settings(user_id, device_id, now)
                 notice = "Address, schedule and chore names cleared."
+            elif command == "settings:erase-all" and not values:
+                try:
+                    app.erase_household(user_id)
+                except RuntimeError:
+                    notice = "Deletion could not finish. Please try again."
+                else:
+                    return settings.render({
+                        "dataErased": True,
+                        "notice": "Saved Garbage Day data was deleted. Remove old Garbage Day widgets from your Shows. Disable and re-enable the skill to start again.",
+                    })
             elif command == "settings:done" and len(values) == 2:
                 app.complete_and_publish(user_id, device_id, values[0], now)
                 alert_only = values[1] is True
@@ -250,12 +262,37 @@ def lambda_handler(event, _context):
         return silent(request_type)
 
     user_id = system.get("user", {}).get("userId")
-    device_id = system.get("device", {}).get("deviceId")
-    if not user_id or not device_id:
+    if not isinstance(user_id, str) or not user_id:
         return silent(request_type)
 
     app = service()
     now = datetime.now(timezone.utc)
+    if request_type in {SKILL_ENABLED, SKILL_DISABLED}:
+        timestamp = request.get("eventCreationTime") or request.get("timestamp")
+        body = request.get("body") or {}
+        try:
+            published = request.get("eventPublishingTime")
+            if published and abs((now - app.lifecycle_time(published)).total_seconds()) > 150:
+                return silent(request_type)
+            if request_type == SKILL_ENABLED:
+                app.skill_enabled(user_id, timestamp)
+            elif isinstance(body, dict):
+                app.skill_disabled(user_id, body.get("userInformationPersistenceStatus"), timestamp)
+        except ValueError:
+            LOGGER.warning("Ignored an invalid Alexa skill lifecycle event.")
+        return silent(request_type)
+
+    device_id = system.get("device", {}).get("deviceId")
+    if not device_id:
+        return silent(request_type)
+    if not app.authorize_request(user_id, request.get("timestamp")):
+        if request_type == "LaunchRequest" or (request_type == USER_EVENT and args == [SETTINGS_EVENT]):
+            if "Alexa.Presentation.APL" in system.get("device", {}).get("supportedInterfaces", {}):
+                return settings.render({
+                    "dataErased": True,
+                    "notice": "To start Garbage Day again, disable and re-enable the skill in the Alexa app.",
+                })
+        return silent(request_type)
     if request_type in {INSTALLED, REMOVED}:
         app.register(user_id, device_id, request_type == INSTALLED)
         if request_type == INSTALLED:

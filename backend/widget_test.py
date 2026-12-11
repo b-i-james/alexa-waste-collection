@@ -26,7 +26,8 @@ def pair_device(app, user_id, device_id, now, *, source):
     try:
         user = app.store.get(user_id)
         if (not app._request_allowed(user, app.request_time) and app.request_user == user_id
-                or user.get("disabled") or user.get("erased") or device_id not in user.get("devices", [])):
+                or user.get("disabled") or user.get("erased") or user.get("pendingLifecycle")
+                or device_id not in user.get("devices", [])):
             return False
 
         def bind(record):
@@ -107,7 +108,8 @@ def command(app, verb, now):
             if not target or pending(record.get("test", {}), "expiresAt", now):
                 return record
             user = app.store.get(target["userId"])
-            if target["deviceId"] not in user.get("devices", []):
+            if (user.get("disabled") or user.get("erased") or user.get("pendingLifecycle")
+                    or target["deviceId"] not in user.get("devices", [])):
                 return reset(record)
             return record | {"test": test}
 
@@ -129,7 +131,8 @@ def command(app, verb, now):
         return {"status": "unpaired"}
     user_id, device_id = target["userId"], target["deviceId"]
     current = app.store.get(user_id)
-    if device_id not in current.get("devices", []):
+    if (current.get("disabled") or current.get("erased") or current.get("pendingLifecycle")
+            or device_id not in current.get("devices", [])):
         return {"status": "unpaired"}
     if verb in {"fire", "cancel"}:
         app.publish(user_id, now, only_device=device_id)

@@ -233,6 +233,10 @@
                     "value": false
                   },
                   {
+                    "name": "ConfirmErase",
+                    "value": false
+                  },
+                  {
                     "name": "PendingSettingsAction",
                     "value": ""
                   },
@@ -446,7 +450,7 @@
                   },
                   {
                     "type": "Container",
-                    "when": "${!settings.alertOnly && !settings.setupStep}",
+                    "when": "${!settings.alertOnly && !settings.setupStep && !settings.dataErased}",
                     "items": [
                       {
                         "type": "Container",
@@ -817,6 +821,78 @@
                     "fontSize": "20dp",
                     "spacing": "8dp",
                     "color": "#F9CE78"
+                  },
+                  {
+                    "type": "Text",
+                    "when": "${settings.dataErased}",
+                    "text": "${settings.notice}",
+                    "fontSize": "20dp",
+                    "color": "#F5FAF1"
+                  },
+                  {
+                    "type": "TouchWrapper",
+                    "when": "${!settings.alertOnly && !settings.dataErased}",
+                    "display": "${ConfirmErase ? 'none' : 'normal'}",
+                    "role": "button",
+                    "accessibilityLabel": "Delete all Garbage Day data",
+                    "height": "56dp",
+                    "spacing": "24dp",
+                    "disabled": "${PendingSettingsAction != ''}",
+                    "onPress": {
+                      "type": "SetValue",
+                      "componentId": "settingsForm",
+                      "property": "ConfirmErase",
+                      "value": true
+                    },
+                    "item": {
+                      "type": "Text",
+                      "height": "100%",
+                      "textAlignVertical": "center",
+                      "fontSize": "18dp",
+                      "color": "#F9CE78",
+                      "text": "Delete all Garbage Day data"
+                    }
+                  },
+                  {
+                    "type": "Container",
+                    "when": "${!settings.alertOnly && !settings.dataErased}",
+                    "display": "${ConfirmErase ? 'normal' : 'none'}",
+                    "spacing": "24dp",
+                    "items": [
+                      {
+                        "type": "Text",
+                        "text": "Delete saved addresses, schedules, and settings for every Show on this Alexa account? To start again, disable and re-enable the skill. Manage billing separately in Amazon.",
+                        "fontSize": "18dp",
+                        "color": "#F9CE78"
+                      },
+                      {
+                        "type": "Action",
+                        "label": "Confirm deletion for all Shows",
+                        "pendingLabel": "Deleting data…",
+                        "eventArguments": ["settings:erase-all"],
+                        "spacing": "8dp"
+                      },
+                      {
+                        "type": "TouchWrapper",
+                        "role": "button",
+                        "accessibilityLabel": "Keep my data",
+                        "height": "48dp",
+                        "disabled": "${PendingSettingsAction != ''}",
+                        "onPress": {
+                          "type": "SetValue",
+                          "componentId": "settingsForm",
+                          "property": "ConfirmErase",
+                          "value": false
+                        },
+                        "item": {
+                          "type": "Text",
+                          "height": "100%",
+                          "textAlignVertical": "center",
+                          "fontSize": "18dp",
+                          "text": "Keep my data"
+                        }
+                      }
+                    ]
                   }
                 ]
               }
