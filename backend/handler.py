@@ -151,7 +151,7 @@ def lambda_handler(event, _context):
     has_store = bool(os.getenv("WASTE_TABLE_NAME"))
     if event.get("action") == "widget-test":
         verb = event.get("command")
-        if event.keys() != {"action", "command"} or verb not in ("pair", "status", "fire", "cancel"):
+        if event.keys() != {"action", "command"} or verb not in ("pair", "pair-install", "status", "fire", "cancel"):
             return {"status": "invalid"}
         if not has_store or os.getenv("WASTE_WIDGET_TEST_ENABLED") != "true":
             return {"status": "disabled"}
@@ -181,6 +181,9 @@ def lambda_handler(event, _context):
     now = datetime.now(timezone.utc)
     if request_type in {INSTALLED, REMOVED}:
         app.register(user_id, device_id, request_type == INSTALLED)
+        if request_type == INSTALLED:
+            widget_test.pair_device(app, user_id, device_id, now, source="install")
+            app.publish(user_id, now, only_device=device_id)
         return silent(request_type)
     if (request_type == "IntentRequest"
             and request.get("intent", {}).get("name") == "PickupRoutineIntent"):

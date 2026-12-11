@@ -17,16 +17,20 @@ def reset(record, **fields):
     return {"userId": record["userId"], "revision": record["revision"], **fields}
 
 
-def pair_from_settings(app, user_id, device_id, now):
+def pair_device(app, user_id, device_id, now, *, source):
     if not app.widget_tests or device_id not in app.store.get(user_id).get("devices", []):
         return False
 
     def bind(record):
-        if not pending(record, "pairUntil", now):
+        if record.get("pairSource", "settings") != source or not pending(record, "pairUntil", now):
             return record
         return reset(record, target={"userId": user_id, "deviceId": device_id})
 
     return app.change(CONTROL_KEY, bind)
+
+
+def pair_from_settings(app, user_id, device_id, now):
+    return pair_device(app, user_id, device_id, now, source="settings")
 
 
 def unpair(app, user_id, device_id):
@@ -61,11 +65,13 @@ def command(app, verb, now):
     if not app.widget_tests:
         return {"status": "disabled"}
 
-    if verb == "pair":
+    if verb in {"pair", "pair-install"}:
+        source = "install" if verb == "pair-install" else "settings"
+
         def begin(record):
             if pending(record.get("test", {}), "expiresAt", now):
                 return record
-            return reset(record, pairUntil=(now + timedelta(minutes=5)).isoformat())
+            return reset(record, pairUntil=(now + timedelta(minutes=5)).isoformat(), pairSource=source)
 
         app.change(CONTROL_KEY, begin)
 
@@ -81,6 +87,7 @@ def command(app, verb, now):
                 "pickupMonthDayText": f"{local:%B} {local.day}",
                 "addressConfigured": True,
                 "recycling": True,
+                "binStages": {"trash": "open", "recycling": "open"},
                 "holidayText": "Test reminder",
             },
         }

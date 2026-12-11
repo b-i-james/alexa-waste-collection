@@ -4,7 +4,7 @@ An open-source Alexa widget for silent Echo Show trash and recycling reminders.
 
 In Alexa, the skill and widget are named **Garbage Day**. Say **Waste Collection** in voice commands and custom Routine actions.
 
-The widget shows the next trash pickup, includes recycling when scheduled for the same day, and explains verified holiday changes. In the active window it displays **Take out the trash** or **Take out the trash and recycling**, with a **Mark done** button.
+The widget shows the next Seattle collection date, illustrates the bins due that day, and explains verified holiday changes. It covers trash, recycling, and food and yard waste. The active reminder names the bins to take out and shows **Mark done**.
 
 The hosted free tier activates at **9 a.m. local time the day before trash pickup** and keeps completion on the tapped device. The paid tier adds adjustable reminder times, one to three days of lead time, completion sync across devices on the same account, and weekly chore rotation. The self-hosted edition has the same configurable features without a subscription. All reminders expire at **9 a.m. on pickup day**.
 

@@ -13,7 +13,7 @@ import tempfile
 FUNCTION_NAME = "alexa-waste-collection-widget-poc"
 REGION = "us-east-1"
 PROFILE = "Trashy"
-COMMANDS = ("pair", "status", "fire", "cancel")
+COMMANDS = ("pair", "pair-install", "status", "fire", "cancel")
 ALLOWED_FIELDS = {
     "status",
     "expiresAt",
@@ -93,6 +93,8 @@ def main(argv=None):
         response = invoke(args.command, args.profile)
         if args.command == "pair" and response["status"] == "pairing":
             print("Tap the widget cog on the chosen Show within five minutes.", file=sys.stderr)
+        if args.command == "pair-install" and response["status"] == "pairing":
+            print("Send one widget install to the chosen Show within five minutes.", file=sys.stderr)
         if args.command == "fire" and response.get("status") in {"disabled", "pairing", "unpaired"}:
             print("Nothing was sent because the Show is not paired.", file=sys.stderr)
         if args.command == "fire" and response.get("status") == "active" and response.get("deliveryConfirmed") is False:

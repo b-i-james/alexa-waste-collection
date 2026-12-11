@@ -384,7 +384,7 @@
                   },
                   {
                     "type": "Text",
-                    "text": "${settings.status == 'active' ? (settings.recycling ? 'Take out the trash and recycling' : 'Take out the trash') : (settings.nextPickupText || 'Garbage Day')}",
+                    "text": "${settings.status == 'active' ? (settings.pickupActionText || (settings.recycling ? 'Take out the trash and recycling' : 'Take out the trash')) : (settings.nextPickupText || 'Garbage Day')}",
                     "fontSize": "${settings.alertOnly ? '18vh' : '34dp'}",
                     "fontWeight": "700",
                     "color": "${settings.status == 'active' ? '#FFD271' : '#FFFFFF'}",

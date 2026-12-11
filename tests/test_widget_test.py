@@ -67,6 +67,28 @@ class WidgetTestModeTests(unittest.TestCase):
         self.assertEqual(widget_test.command(self.app, "status", NOW)["status"], "paired")
         self.send.assert_not_called()
 
+    def test_install_pairing_binds_only_the_first_install_and_sends_the_real_schedule(self):
+        widget_test.command(self.app, "pair-install", NOW)
+        self.assertFalse(widget_test.pair_from_settings(self.app, USER, SECOND, NOW))
+        installed = {
+            "context": {"System": {
+                "application": {"applicationId": "development-skill"},
+                "user": {"userId": USER},
+                "device": {"deviceId": FIRST},
+            }},
+            "request": {"type": handler.INSTALLED},
+        }
+        with patch.dict("os.environ", {"WASTE_TABLE_NAME": "fixture", "ALEXA_SKILL_ID": "development-skill"}):
+            with patch.object(handler, "service", return_value=self.app):
+                with patch.object(handler, "datetime", wraps=datetime) as clock:
+                    clock.now.return_value = NOW
+                    handler.lambda_handler(installed, None)
+        self.assertFalse(widget_test.pair_device(self.app, USER, SECOND, NOW, source="install"))
+        self.assertEqual(widget_test.command(self.app, "status", NOW)["status"], "paired")
+        self.send.assert_called_once()
+        self.assertEqual(self.send.call_args.args[0], [FIRST])
+        self.assertEqual(self.send.call_args.args[1]["pickupId"], "2026-12-10")
+
     def test_fire_is_device_scoped_and_publishes_synthetic_active_state(self):
         widget_test.command(self.app, "pair", NOW)
         widget_test.pair_from_settings(self.app, USER, FIRST, NOW)
