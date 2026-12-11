@@ -206,6 +206,16 @@ class WasteService:
         }
         return fields | widget_state(record, device_id, now, self_hosted=self.self_hosted)
 
+    def pickup_routine(self, user_id, device_id, now):
+        """Return pickup-day routine speech only during today's active window."""
+        record = self.store.get(user_id)
+        state = widget_state(record, device_id, now, self_hosted=self.self_hosted)
+        today = now.astimezone(ZONE).date().isoformat()
+        if state.get("status") != "active" or state.get("pickupId") != today:
+            return None
+        waste = "trash and recycling" if state["recycling"] else "trash"
+        return f"Don't forget to take out the {waste}!"
+
     def tick(self, now):
         if not self.store.acquire_tick(int(now.timestamp())):
             return

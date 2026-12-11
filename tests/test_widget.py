@@ -121,6 +121,44 @@ class WidgetTests(unittest.TestCase):
         self.assertEqual(command["property"], layout["bind"][0]["name"])
         self.assertEqual(command["value"], "2026-12-10")
 
+    def test_pickup_routine_intent_returns_plain_text_without_opening_settings(self):
+        event = deepcopy(USER_EVENT)
+        event["context"]["System"]["device"] = {"deviceId": "test-device"}
+        event["request"] = {
+            "type": "IntentRequest",
+            "intent": {"name": "PickupRoutineIntent"},
+        }
+        with (
+            patch.dict(os.environ, {"ALEXA_SKILL_ID": "test-skill", "WASTE_TABLE_NAME": "fixture"}),
+            patch.object(handler, "service") as service,
+        ):
+            service.return_value.pickup_routine.return_value = "Don't forget to take out the trash!"
+            result = handler.lambda_handler(event, None)
+
+        self.assertEqual(result, {"version": "1.0", "response": {
+            "outputSpeech": {"type": "PlainText", "text": "Don't forget to take out the trash!"},
+            "shouldEndSession": True,
+        }})
+        service.return_value.pickup_routine.assert_called_once()
+        service.return_value.settings.assert_not_called()
+        service.return_value.save_address.assert_not_called()
+        service.return_value.save_preferences.assert_not_called()
+        service.return_value.clear_settings.assert_not_called()
+
+    def test_pickup_routine_intent_is_silent_outside_active_today_window(self):
+        event = deepcopy(USER_EVENT)
+        event["context"]["System"]["device"] = {"deviceId": "test-device"}
+        event["request"] = {"type": "IntentRequest", "intent": {"name": "PickupRoutineIntent"}}
+        with (
+            patch.dict(os.environ, {"ALEXA_SKILL_ID": "test-skill", "WASTE_TABLE_NAME": "fixture"}),
+            patch.object(handler, "service") as service,
+        ):
+            service.return_value.pickup_routine.return_value = None
+            result = handler.lambda_handler(event, None)
+
+        self.assertEqual(result, {"version": "1.0", "response": {"shouldEndSession": True}})
+        service.return_value.settings.assert_not_called()
+
     def test_settings_done_publishes_through_service_completion_path(self):
         event = deepcopy(USER_EVENT)
         event["context"]["System"]["device"] = {"deviceId": "test-device"}

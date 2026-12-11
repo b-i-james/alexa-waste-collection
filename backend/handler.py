@@ -172,6 +172,15 @@ def lambda_handler(event, _context):
     if request_type in {INSTALLED, REMOVED}:
         app.register(user_id, device_id, request_type == INSTALLED)
         return silent(request_type)
+    if (request_type == "IntentRequest"
+            and request.get("intent", {}).get("name") == "PickupRoutineIntent"):
+        speech = app.pickup_routine(user_id, device_id, now)
+        if speech is None:
+            return silent(request_type)
+        return {"version": "1.0", "response": {
+            "outputSpeech": {"type": "PlainText", "text": speech},
+            "shouldEndSession": True,
+        }}
     if request_type == USER_EVENT and args[:1] == [COMPLETE_EVENT]:
         response = silent(request_type)
         if len(args) != 2 or not isinstance(args[1], str) or not args[1]:

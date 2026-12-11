@@ -27,6 +27,12 @@
             "show the trash reminder",
             "display the pickup alert"
           ]
+        },
+        {
+          "name": "PickupRoutineIntent",
+          "samples": [
+            "run the pickup day check"
+          ]
         }
       ],
       "types": []

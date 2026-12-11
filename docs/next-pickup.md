@@ -27,6 +27,14 @@ Set the layout and move the tile on each Show. The skill can refresh the install
 
 See the [silent visibility comparison](visibility.md) for other Alexa display surfaces and their limits.
 
+## Optional pickup-day voice check
+
+The pickup-day check speaks before 9 a.m. local time on the actual collection day while the reminder is active and unacknowledged. The free hosted check uses that device’s completion status. Paid hosted and self-hosted checks use the household’s shared completion status.
+
+To add it to the existing downstairs voice-triggered Routine, edit that Routine in the Alexa mobile app and keep its current voice trigger. Place its other actions first, then add a **Custom** action with the exact text `ask Waste Collection to run the pickup day check` (without a wake word), and save. Keeping the skill action last gives earlier Routine actions time to finish before Alexa starts the skill.
+
+To test the development skill directly, say “Alexa, ask Waste Collection to run the pickup day check” on an Echo registered to the developer account. Use **Preview this action** in the Alexa app to test the Routine’s custom action. [Amazon’s custom action guide](https://digprjsurvey.amazon.com/csad/help/node/GLXY7RFX3L5GH2VR)
+
 ## Set up the pickup-enabled development version
 
 1. Build with `python3 scripts/package.py` and deploy the Lambda package. Use [AWS setup](aws.md) to connect the development skill. Import the new APL package with the existing endpoint retained, then rebuild the model. Reinstall the development widget on each device so the backend can register supported targets.

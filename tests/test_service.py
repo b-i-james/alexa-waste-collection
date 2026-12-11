@@ -8,6 +8,7 @@ from backend import service
 
 
 ACTIVE = datetime.fromisoformat("2026-12-09T10:00:00-08:00")
+PICKUP_DAY = datetime.fromisoformat("2026-12-10T08:59:00-08:00")
 USER = "household"
 FIRST = "device-first"
 SECOND = "device-second"
@@ -72,6 +73,44 @@ class ServiceTests(unittest.TestCase):
     def test_idle_widget_can_tell_when_address_has_not_been_saved(self):
         state = service.widget_state({}, FIRST, ACTIVE)
         self.assertFalse(state["addressConfigured"])
+
+    def test_pickup_routine_uses_actual_local_pickup_day_and_existing_acknowledgement(self):
+        self.assertEqual(self.app.pickup_routine(USER, FIRST, PICKUP_DAY),
+                         "Don't forget to take out the trash and recycling!")
+        self.assertEqual(self.app.pickup_routine(USER, SECOND, PICKUP_DAY),
+                         "Don't forget to take out the trash and recycling!")
+        self.assertEqual(self.store.user["profile"]["alertTime"], "07:30")
+        self.assertNotIn("completedBy", self.store.user)
+
+    def test_pickup_routine_is_silent_day_before_even_while_widget_is_active(self):
+        yesterday = datetime.fromisoformat("2026-12-09T10:00:00-08:00")
+        self.store.user["profile"]["pickups"][0]["date"] = "2026-12-10"
+        self.assertEqual(service.widget_state(self.store.user, FIRST, yesterday)["status"], "active")
+        self.assertIsNone(self.app.pickup_routine(USER, FIRST, yesterday))
+
+    def test_pickup_routine_respects_free_device_and_paid_household_completion(self):
+        self.app.mark_done(USER, FIRST, "2026-12-10", PICKUP_DAY)
+        self.assertIsNone(self.app.pickup_routine(USER, FIRST, PICKUP_DAY))
+        self.assertEqual(self.app.pickup_routine(USER, SECOND, PICKUP_DAY),
+                         "Don't forget to take out the trash and recycling!")
+        self.store.user["paidUntil"] = "2027-01-01T00:00:00+00:00"
+        self.assertEqual(self.app.pickup_routine(USER, SECOND, PICKUP_DAY),
+                         "Don't forget to take out the trash and recycling!")
+        self.app.mark_done(USER, SECOND, "2026-12-10", PICKUP_DAY)
+        self.assertIsNone(self.app.pickup_routine(USER, SECOND, PICKUP_DAY))
+
+    def test_pickup_routine_expires_at_nine_on_actual_holiday_shifted_date(self):
+        self.store.user["profile"]["pickups"] = [
+            {"date": "2026-12-10", "recycling": False,
+             "holidayShiftDays": 1, "holidayName": "Winter Holiday"}
+        ]
+        before_expiry = datetime.fromisoformat("2026-12-10T08:59:00-08:00")
+        at_expiry = datetime.fromisoformat("2026-12-10T09:00:00-08:00")
+        self.assertEqual(self.app.pickup_routine(USER, FIRST, before_expiry),
+                         "Don't forget to take out the trash!")
+        self.assertIsNone(self.app.pickup_routine(USER, FIRST, at_expiry))
+        self.assertIsNone(self.app.pickup_routine(
+            USER, FIRST, datetime.fromisoformat("2026-12-09T10:00:00-08:00")))
 
     def test_free_completion_stays_on_tapped_device(self):
         self.app.mark_done(USER, FIRST, "2026-12-10", ACTIVE)
