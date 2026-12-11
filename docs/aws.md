@@ -35,6 +35,29 @@ Use the Alexa Developer Console for the initial visual and manual Data Store che
 
 If delegated instead of using an administrator, the bootstrap principal needs permission to create or configure the named Lambda, set its code and configuration, add the ASK permission, and pass only the named execution role to Lambda. An administrator can pre-create the role and log group to avoid issuing IAM role creation and logging setup permissions to that principal.
 
+## Separate invocation boundaries before beta
+
+The Alexa handler checks the skill ID but the skill ID is not a credential for direct Lambda invocation. Lambda resource and identity policies are the authorization boundary. Do not grant direct invoke access to the Alexa function to the test operator or Scheduler. The scheduler and operator must each use a separate Lambda function and execution role; event shape checks are defense in depth, not caller authentication. Restrict who can change code, configuration, resource policies, and assume these roles.
+
+Provision the following in the same region and account, using the same `dist/lambda.zip`, Python runtime, memory and timeout as the Alexa function. Create each named CloudWatch log group first with **7-day retention**; grant its execution role `logs:CreateLogStream` and `logs:PutLogEvents` only for that function's log streams, as in the example above. Scope DynamoDB access to the state table: Alexa and operator require `dynamodb:GetItem`, `dynamodb:PutItem`, and `dynamodb:UpdateItem`; scheduler also requires `dynamodb:Scan`. All three deliver Data Store updates and need the Alexa client credentials. If encrypted provider configuration is enabled, set its key ARN on Alexa and scheduler only; Alexa needs `kms:Encrypt`, scheduler needs `kms:Decrypt`, and operator needs no KMS permission or key ARN. Configure `WASTE_WIDGET_TEST_ENABLED=true` on both Alexa and operator functions only for the development test flow. Keep secrets out of the repository and logs.
+
+| Function | Handler | Authorized invoker |
+| --- | --- | --- |
+| `alexa-waste-collection-widget-poc` | `handler.lambda_handler` | Alexa Skills Kit, restricted to the development skill ID |
+| `alexa-waste-collection-widget-scheduler` | `handler.scheduler_handler` | Dedicated EventBridge Scheduler execution role |
+| `alexa-waste-collection-widget-operator` | `handler.operator_handler` | Named developer/operator IAM principal only |
+
+Grant `lambda:InvokeFunction` on the scheduler function ARN only to the dedicated Scheduler role; its trust policy must permit `scheduler.amazonaws.com` and constrain the source account and schedule group. Grant the operator principal `lambda:InvokeFunction` on the operator ARN only. Neither function should have an Alexa trigger, function URL, public resource policy, or broad cross-account invoke permission. Remove any existing developer or Scheduler access to invoke the Alexa function, including identity and resource policies, after the new paths are verified. Check for other inherited grants or explicit denies in all applicable IAM policies. The Scheduler role cannot invoke the operator function, and the operator cannot invoke the Alexa or Scheduler functions.
+
+Roll out in this order, with the refresh schedule disabled during cutover:
+
+1. Package the new code with `python3 scripts/package.py --us-pilot`; provision the two new functions and roles above, including environment settings, encryption access and 7-day log groups. Upload the package and set their handlers before directing any invocations to them.
+2. Update the state stack's `SchedulerFunctionArn` parameter to the scheduler function ARN and `SchedulerRoleArn` to its restricted role, with `EnableRefresh=false`. The renamed parameter replaces `WidgetFunctionArn`; provide the new value explicitly when updating the stack. Confirm the disabled schedule targets the scheduler ARN.
+3. Expand the deploy role to the three named functions as below. Run the deploy workflow only after both new functions exist; it updates and waits for each function, ending with Alexa. An interruption can leave versions mixed, so inspect update status for all three and rerun before re-enabling the schedule.
+4. Verify Alexa interaction and the operator's `python3 scripts/widget_test.py status`, including that each principal is denied access to the other function ARNs. Enable the schedule, confirm a successful scheduler invocation, and verify the existing Alexa widget continues to respond. Restrict legacy grants as above. The test command now targets the dedicated operator function; it will fail until provisioning and its IAM grant are complete.
+
+For the optional KMS key, set `ProviderConfigRoleName` to the Alexa execution role and `SchedulerProviderConfigRoleName` to the scheduler execution role. The stack grants their respective key-scoped KMS actions above, constrained by `kms:EncryptionContext:application = alexa-waste-collection`. Check and remove any broader legacy grants. Never share the Scheduler invocation role as a Lambda execution role.
+
 ## Enable GitHub Actions OIDC
 
 1. In GitHub, create the `widget-poc` environment and restrict deployment branches to **main**.
@@ -65,8 +88,12 @@ If delegated instead of using an administrator, the bootstrap principal needs pe
      "Version": "2012-10-17",
      "Statement": [{
        "Effect": "Allow",
-       "Action": "lambda:UpdateFunctionCode",
-       "Resource": "arn:aws:lambda:us-east-1:123456789012:function:alexa-waste-collection-widget-poc"
+       "Action": ["lambda:UpdateFunctionCode", "lambda:GetFunctionConfiguration"],
+       "Resource": [
+       "arn:aws:lambda:us-east-1:123456789012:function:alexa-waste-collection-widget-poc",
+       "arn:aws:lambda:us-east-1:123456789012:function:alexa-waste-collection-widget-scheduler",
+       "arn:aws:lambda:us-east-1:123456789012:function:alexa-waste-collection-widget-operator"
+     ]
      }]
    }
    ```
@@ -75,6 +102,6 @@ If delegated instead of using an administrator, the bootstrap principal needs pe
 
 ## Encrypted provider configuration
 
-The state stack can optionally create a dedicated customer-managed KMS key and grant an existing Lambda execution role `kms:Encrypt` and `kms:Decrypt` on that key. Set `ProviderConfigRoleName` to the role's name when updating the stack; its default empty value leaves existing deployments unchanged. The conditional `ProviderConfigKeyArn` output supplies the key ARN for application configuration. The stack update principal needs permission to create the key and attach the inline role policy. The key is retained on stack deletion or replacement: preserve it while ciphertext exists, and plan key retirement separately.
+The state stack can optionally create a dedicated customer-managed KMS key and grant the separated Lambda roles access as described above. The conditional `ProviderConfigKeyArn` output supplies the key ARN for application configuration. The stack update principal needs permission to create the key and attach the inline role policy. The key is retained on stack deletion or replacement: preserve it while ciphertext exists, and plan key retirement separately.
 
 Application wiring must instantiate `ProviderConfigCipher` with a KMS client and that ARN, encrypt provider lookup fields before storing them, and decrypt only when needed. Use the same stable household ID and non-sensitive provider ID on both calls. The KMS encryption context includes a SHA-256 hash of the household ID and the provider ID; KMS records encryption context in CloudTrail, so do not put addresses, credentials, or other sensitive values in either ID. KMS direct encryption accepts at most 4,096 bytes of serialized configuration. Existing plaintext profiles require an explicit migration before this protects them. KMS customer-managed keys and API calls incur charges; check current regional AWS KMS pricing before enabling this option.

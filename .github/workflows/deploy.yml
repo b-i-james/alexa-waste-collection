@@ -31,9 +31,9 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           aws-region: us-east-1
-      - name: Submit Lambda code update
+      - name: Update dedicated Lambda functions
         run: |
-          aws lambda update-function-code \
-            --function-name alexa-waste-collection-widget-poc \
-            --zip-file fileb://dist/lambda.zip \
-            --query '{status:LastUpdateStatus,codeSha256:CodeSha256}'
+          for function in alexa-waste-collection-widget-scheduler alexa-waste-collection-widget-operator alexa-waste-collection-widget-poc; do
+            aws lambda update-function-code --function-name "$function" --zip-file fileb://dist/lambda.zip
+            aws lambda wait function-updated --function-name "$function"
+          done

@@ -10,7 +10,7 @@ import sys
 import tempfile
 
 
-FUNCTION_NAME = "alexa-waste-collection-widget-poc"
+FUNCTION_NAME = "alexa-waste-collection-widget-operator"
 REGION = "us-east-1"
 PROFILE = "Trashy"
 COMMANDS = ("pair", "pair-install", "status", "fire", "cancel")

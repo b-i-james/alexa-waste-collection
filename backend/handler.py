@@ -215,19 +215,28 @@ def settings_event(app, request, system, user_id, device_id, now, *, notice=""):
     })
 
 
-def lambda_handler(event, _context):
-    has_store = bool(os.getenv("WASTE_TABLE_NAME"))
-    if event.get("action") == "widget-test":
-        verb = event.get("command")
-        if event.keys() != {"action", "command"} or verb not in ("pair", "pair-install", "status", "fire", "cancel"):
-            return {"status": "invalid"}
-        if not has_store or os.getenv("WASTE_WIDGET_TEST_ENABLED") != "true":
-            return {"status": "disabled"}
-        return widget_test.command(service(), verb, datetime.now(timezone.utc))
-    if event == {"action": TICK_EVENT} and has_store:
-        service().tick(datetime.now(timezone.utc))
-        return {"status": "completed"}
+def operator_handler(event, _context):
+    if not isinstance(event, dict) or event.keys() != {"action", "command"} or event.get("action") != "widget-test" or event.get("command") not in ("pair", "pair-install", "status", "fire", "cancel"):
+        return {"status": "invalid"}
+    if not os.getenv("WASTE_TABLE_NAME") or os.getenv("WASTE_WIDGET_TEST_ENABLED") != "true":
+        return {"status": "disabled"}
+    return widget_test.command(service(), event["command"], datetime.now(timezone.utc))
 
+
+def scheduler_handler(event, _context):
+    if event != {"action": TICK_EVENT}:
+        raise PermissionError("Unexpected scheduler event")
+    if not os.getenv("WASTE_TABLE_NAME"):
+        raise RuntimeError("Scheduler requires a state table")
+    service().tick(datetime.now(timezone.utc))
+    return {"status": "completed"}
+
+
+def lambda_handler(event, _context):
+    # This entry point is exclusively for the Alexa Skills Kit trigger.
+    if not isinstance(event, dict) or "action" in event:
+        raise PermissionError("Unexpected Alexa event")
+    has_store = bool(os.getenv("WASTE_TABLE_NAME"))
     system = event.get("context", {}).get("System", {})
     if system.get("application", {}).get("applicationId") != os.environ["ALEXA_SKILL_ID"]:
         raise PermissionError("Unexpected Alexa skill")

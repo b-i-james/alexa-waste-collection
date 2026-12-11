@@ -152,9 +152,9 @@ class WidgetTestModeTests(unittest.TestCase):
     def test_operator_endpoint_is_disabled_by_default_and_rejects_alexa_envelopes(self):
         event = {"action": "widget-test", "command": "fire"}
         with patch.dict("os.environ", {"WASTE_TABLE_NAME": "fixture"}, clear=True):
-            self.assertEqual(handler.lambda_handler(event, None), {"status": "disabled"})
+            self.assertEqual(handler.operator_handler(event, None), {"status": "disabled"})
         with patch.dict("os.environ", {"WASTE_TABLE_NAME": "fixture", "WASTE_WIDGET_TEST_ENABLED": "true"}, clear=True):
-            self.assertEqual(handler.lambda_handler(event | {"context": {}}, None), {"status": "invalid"})
+            self.assertEqual(handler.operator_handler(event | {"context": {}}, None), {"status": "invalid"})
 
 
 if __name__ == "__main__":
