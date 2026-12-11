@@ -40,6 +40,9 @@ class FakeTable:
             raise self.error
         key = kwargs["Key"]["userId"]
         values = kwargs["ExpressionAttributeValues"]
+        if ":cursor" in values:
+            self.items[key] = {"userId": key, "cursor": deepcopy(values[":cursor"])}
+            return
         if ":token" in values:
             current = self.items.get(key, {})
             if ":now" in values:
@@ -120,10 +123,16 @@ class StoreTests(unittest.TestCase):
         with self.assertRaises(ServiceError):
             self.store.release_delivery("a", "token")
 
-    def test_scan_all_pages_with_consistent_reads(self):
-        self.assertEqual(list(self.store.users()), [{"userId": "a", "revision": Decimal(1)}, {"userId": "b", "revision": Decimal(2)}])
-        self.assertTrue(all(call["ConsistentRead"] for call in self.table.calls))
-        self.assertEqual(self.table.calls[1]["ExclusiveStartKey"], {"userId": "a"})
+    def test_cursor_is_saved_before_yield_and_resumes_after_interruption(self):
+        users = self.store.users("delivery", limit=1)
+        self.assertEqual(next(users)["userId"], "a")
+        self.assertEqual(self.table.items["widget-refresh-cursor#delivery"]["cursor"], {"userId": "a"})
+        users.close()
+        self.assertEqual([u["userId"] for u in self.store.users("delivery", limit=1)], ["b"])
+        self.assertEqual(self.table.items["widget-refresh-cursor#delivery"]["cursor"], {})
+        self.assertEqual([u["userId"] for u in self.store.users("provider", limit=1)], ["a"])
+        scans = [call for call in self.table.calls if "Limit" in call]
+        self.assertTrue(all(call["ConsistentRead"] and call["Limit"] == 1 for call in scans))
 
 
 if __name__ == "__main__":

@@ -40,7 +40,7 @@ class FakeStore:
     def release_delivery(self, user_id, token):
         assert (user_id, token) == (self.user["userId"], "test-delivery-lease")
 
-    def users(self):
+    def users(self, phase):
         yield deepcopy(self.user)
 
 
@@ -184,8 +184,25 @@ class ServiceTests(unittest.TestCase):
             self.assertLogs(service.LOGGER, level="WARNING") as logs,
         ):
             self.app.tick(now)
-        publish.assert_called_once_with("next-household", now)
+        self.assertEqual([call.args[0] for call in publish.call_args_list], [USER, "next-household"])
         self.assertNotIn("write rejected", " ".join(logs.output))
+
+    def test_provider_failure_is_backed_off_and_delivery_continues(self):
+        now = ACTIVE + timedelta(hours=6)
+        with patch.object(self.app, "refresh_calendar", side_effect=RuntimeError("failed")) as refresh:
+            self.app.tick(now)
+            self.app.tick(now + timedelta(minutes=1))
+            self.assertEqual(refresh.call_count, 1)
+            self.app.tick(now + timedelta(hours=1))
+            self.assertEqual(refresh.call_count, 2)
+        self.assertTrue(self.send.called)
+
+    def test_phase_priority_alternates_each_minute(self):
+        with patch.object(self.store, "users", return_value=[]) as users:
+            self.app.tick(ACTIVE)
+            self.app.tick(ACTIVE + timedelta(minutes=1))
+        self.assertEqual([call.args[0] for call in users.call_args_list],
+                         ["delivery", "provider", "provider", "delivery"])
 
     def test_calendar_refresh_keeps_recent_past_but_discards_old_and_stale_future_rows(self):
         schedule = SimpleNamespace(prem_code="prem", pickups=(

@@ -611,11 +611,16 @@ class WasteService:
     def tick(self, now):
         if not self.store.acquire_tick(int(now.timestamp())):
             return
-        for current in self.store.users():
-            try:
-                self._refresh_household(current, now)
-            except Exception:
-                LOGGER.warning("Could not finish a scheduled household refresh.")
+        phases = ("delivery", "provider") if int(now.timestamp()) // 60 % 2 == 0 else ("provider", "delivery")
+        for phase in phases:
+            for current in self.store.users(phase):
+                try:
+                    if phase == "delivery":
+                        self._refresh_household(current, now)
+                    elif self._refresh_provider(current, now):
+                        break
+                except Exception:
+                    LOGGER.warning("Could not finish a scheduled household refresh.")
 
     def _refresh_household(self, current, now):
         pending = current.get("pendingLifecycle")
@@ -624,23 +629,31 @@ class WasteService:
             return
         if current.get("pendingEchoCleanup"):
             self.drain_echo_cleanup(current["userId"], now)
-        profile = current.get("profile", {})
-        if inactive(current) or not current.get("devices"):
-            return
-        if not (profile.get("premCode") or profile.get("providerConfig")):
+        if not inactive(current) and current.get("devices"):
             self.publish(current["userId"], now)
-            return
-        last_check = datetime.fromisoformat(profile["calendarCheckedAt"])
-        if now - last_check >= timedelta(hours=6):
-            try:
-                refreshed = self.refresh_calendar(current["userId"], profile, now)
-            except (ProviderConfigError, ValueError, RuntimeError):
-                LOGGER.warning("Collection provider refresh failed.")
-            else:
-                updated = current | {"profile": profile | {"materialNames": {}} | refreshed}
-                if not self.store.put(current, updated):
-                    return
-        self.publish(current["userId"], now)
+
+    def _refresh_provider(self, current, now):
+        profile = current.get("profile", {})
+        if inactive(current) or not current.get("devices") or not (profile.get("premCode") or profile.get("providerConfig")):
+            return False
+        if now - datetime.fromisoformat(profile["calendarCheckedAt"]) < timedelta(hours=6):
+            return False
+        attempted = profile.get("calendarAttemptAt")
+        if attempted and now - datetime.fromisoformat(attempted) < timedelta(hours=1):
+            return False
+        updated = current | {"profile": profile | {"calendarAttemptAt": now.isoformat()}}
+        if not self.store.put(current, updated):
+            return False
+        current = self.store.get(current["userId"])
+        profile = current.get("profile", {})
+        try:
+            refreshed = self.refresh_calendar(current["userId"], profile, now)
+        except (ProviderConfigError, ValueError, RuntimeError):
+            LOGGER.warning("Collection provider refresh failed.")
+        else:
+            updated = current | {"profile": profile | {"materialNames": {}} | refreshed}
+            self.store.put(current, updated)
+        return True
 
     def refresh_calendar(self, user_id, profile, now):
         if profile.get("providerConfig"):

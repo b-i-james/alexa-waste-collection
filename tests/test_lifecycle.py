@@ -38,7 +38,7 @@ class Store:
     def acquire_tick(self, now):
         return True
 
-    def users(self):
+    def users(self, phase):
         return [self.get('alice')]
 
 

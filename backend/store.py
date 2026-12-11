@@ -78,12 +78,21 @@ class DynamoStore:
             if getattr(error, "response", {}).get("Error", {}).get("Code") != "ConditionalCheckFailedException":
                 raise
 
-    def users(self):
-        args = {"ConsistentRead": True}
-        while True:
+    def users(self, phase, limit=10):
+        """Advance the durable cursor before yielding each scanned record."""
+        cursor_id = f"widget-refresh-cursor#{phase}"
+        cursor = self.table.get_item(Key={"userId": cursor_id}, ConsistentRead=True).get("Item", {}).get("cursor")
+        for _ in range(limit):
+            args = {"ConsistentRead": True, "Limit": 1}
+            if cursor:
+                args["ExclusiveStartKey"] = cursor
             page = self.table.scan(**args)
-            yield from page.get("Items", [])
-            key = page.get("LastEvaluatedKey")
-            if not key:
+            cursor = page.get("LastEvaluatedKey")
+            self.table.update_item(
+                Key={"userId": cursor_id}, UpdateExpression="SET cursor = :cursor",
+                ExpressionAttributeValues={":cursor": cursor or {}},
+            )
+            for item in page.get("Items", []):
+                yield item
+            if not cursor:
                 return
-            args["ExclusiveStartKey"] = key
