@@ -30,9 +30,8 @@
             "value": ""
           },
           {
-            "name": "celebrating",
-            "value": false,
-            "type": "boolean"
+            "name": "celebrationPickupId",
+            "value": ""
           },
           {
             "name": "status",
@@ -422,7 +421,40 @@
                   "width": "100%",
                   "height": "56dp",
                   "shrink": 0,
+                  "disabled": "${celebrationPickupId != ''}",
                   "onPress": [
+                    {
+                      "type": "SetValue",
+                      "componentId": "wasteReminder",
+                      "property": "celebrationPickupId",
+                      "value": "${reminder.pickupId}"
+                    },
+                    {
+                      "type": "Sequential",
+                      "sequencer": "doneCelebration",
+                      "commands": [
+                        {
+                          "type": "AnimateItem",
+                          "componentId": "confetti",
+                          "duration": 500,
+                          "easing": "ease-out",
+                          "value": [
+                            {
+                              "property": "transform",
+                              "from": [{"scale": 0.55}],
+                              "to": [{"scale": 1.2}]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "SetValue",
+                          "delay": 1100,
+                          "componentId": "wasteReminder",
+                          "property": "celebrationPickupId",
+                          "value": ""
+                        }
+                      ]
+                    },
                     {
                       "type": "SendEvent",
                       "arguments": [
@@ -535,7 +567,7 @@
               "right": 0,
               "top": 0,
               "bottom": 0,
-              "display": "${celebrating ? 'normal' : 'none'}",
+              "display": "${celebrationPickupId ? 'normal' : 'none'}",
               "backgroundColor": "#B3142620",
               "item": {
                 "type": "Container",
@@ -546,7 +578,7 @@
                 "item": {
                   "type": "Frame",
                   "width": "156dp",
-                  "height": "100dp",
+                  "height": "120dp",
                   "borderRadius": "20dp",
                   "backgroundColor": "#F5FAF1",
                   "item": {
@@ -559,33 +591,19 @@
                     "items": [
                       {
                         "type": "Container",
+                        "id": "confetti",
                         "direction": "row",
                         "alignItems": "center",
                         "justifyContent": "center",
                         "spacing": "10dp",
-                        "items": [
-                          {
-                            "type": "Frame",
-                            "width": "8dp",
-                            "height": "8dp",
-                            "borderRadius": "4dp",
-                            "backgroundColor": "#D98C24"
-                          },
-                          {
-                            "type": "Frame",
-                            "width": "8dp",
-                            "height": "8dp",
-                            "borderRadius": "4dp",
-                            "backgroundColor": "#39785A"
-                          },
-                          {
-                            "type": "Frame",
-                            "width": "8dp",
-                            "height": "8dp",
-                            "borderRadius": "4dp",
-                            "backgroundColor": "#A84332"
-                          }
-                        ]
+                        "data": ["#246FA8", "#D98C24", "#39785A", "#A84332", "#7753A6"],
+                        "item": {
+                          "type": "Frame",
+                          "width": "10dp",
+                          "height": "10dp",
+                          "borderRadius": "${index % 2 == 0 ? '5dp' : '2dp'}",
+                          "backgroundColor": "${data}"
+                        }
                       },
                       {
                         "type": "Text",
@@ -598,7 +616,7 @@
                       },
                       {
                         "type": "Text",
-                        "text": "Done",
+                        "text": "${completedPickupId == celebrationPickupId || (reminder.status == 'completed' && reminder.pickupId == celebrationPickupId) ? 'Done' : 'Saving…'}",
                         "fontSize": "16dp",
                         "fontWeight": "700",
                         "color": "#142620",

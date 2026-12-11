@@ -86,7 +86,7 @@ class WidgetLayoutTests(unittest.TestCase):
     def test_manifest_and_widget_use_garbage_day_branding(self):
         manifest = json.loads((PACKAGE / "manifest.json").read_text())
         self.assertEqual(manifest["manifest"]["id"], "waste-reminder")
-        self.assertEqual(manifest["manifest"]["version"], "1.7.1")
+        self.assertEqual(manifest["manifest"]["version"], "1.7.2")
         metadata = manifest["publishingInformation"]["locales"]["en-US"][0]["metadata"]
         self.assertEqual(metadata["name"], "Garbage Day")
         brand = self.header["items"][0]
@@ -94,18 +94,18 @@ class WidgetLayoutTests(unittest.TestCase):
         self.assertEqual(brand["fontSize"], "${compact ? '18dp' : '22dp'}")
         self.assertNotIn("fontFamily", brand)
 
-    def test_acknowledgement_overlay_is_local_absolute_and_motion_free(self):
+    def test_acknowledgement_overlay_is_local_absolute_and_silent(self):
         self.assertEqual(self.overlay["position"], "absolute")
-        self.assertEqual(self.overlay["display"], "${celebrating ? 'normal' : 'none'}")
+        self.assertEqual(self.overlay["display"], "${celebrationPickupId ? 'normal' : 'none'}")
         self.assertEqual(self.overlay["left"], 0)
         self.assertEqual(self.overlay["right"], 0)
         self.assertEqual(self.overlay["top"], 0)
         self.assertEqual(self.overlay["bottom"], 0)
-        self.assertIn("celebrating", json.dumps(self.root["bind"]))
+        self.assertIn({"name": "celebrationPickupId", "value": ""}, self.root["bind"])
         self.assertEqual(self.overlay["item"]["item"]["item"]["items"][1]["text"], "✓")
         self.assertEqual(self.overlay["item"]["item"]["item"]["items"][1]["fontSize"], "42dp")
         encoded = json.dumps(self.document)
-        for command in ("AnimateItem", "AutoPage", "Speak", "PlayMedia", "ControlMedia"):
+        for command in ("AutoPage", "Speak", "PlayMedia", "ControlMedia"):
             self.assertNotIn(command, encoded)
         self.assertNotIn("fontFamily", encoded)
 
@@ -121,14 +121,23 @@ class WidgetLayoutTests(unittest.TestCase):
         self.assertIn("Take out the trash and recycling", self.text["turnTitle"]["text"])
         self.assertIn("reminder.pickupDoneText ||", self.text["completionDetail"]["text"])
         button = self.buttons["completePickup"]
-        command, = button["onPress"]
+        start, animation, command = button["onPress"]
+        self.assertEqual(start, {
+            "type": "SetValue", "componentId": "wasteReminder",
+            "property": "celebrationPickupId", "value": "${reminder.pickupId}",
+        })
+        self.assertEqual(animation["sequencer"], "doneCelebration")
+        self.assertEqual(animation["commands"][0]["type"], "AnimateItem")
+        self.assertEqual(animation["commands"][0]["componentId"], "confetti")
+        self.assertEqual(animation["commands"][1], {**start, "delay": 1100, "value": ""})
+        self.assertEqual(button["disabled"], "${celebrationPickupId != ''}")
         self.assertIn("active && reminder.pickupId", button["display"])
         self.assertEqual(command["arguments"], ["waste-reminder:complete", "${reminder.pickupId}"])
         self.assertEqual(command["flags"]["interactionMode"], "INLINE")
         status = next(item for item in self.root["bind"] if item["name"] == "status")
         self.assertIn("completedPickupId == reminder.pickupId", status["value"])
         self.assertEqual(self.text["completionTitle"]["text"], "Done")
-        for operation in ("Speak", "AutoPage", "AnimateItem"):
+        for operation in ("Speak", "AutoPage"):
             self.assertNotIn(operation, json.dumps(self.document))
 
     def test_due_bin_stage_images_use_stage_sprite_and_only_render_for_present_keys(self):

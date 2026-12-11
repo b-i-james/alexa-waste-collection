@@ -114,15 +114,12 @@ class WidgetTests(unittest.TestCase):
         directive, = result.pop("directives")
         self.assertEqual(result, {"shouldEndSession": True})
         self.assertEqual(directive["presentationUri"], "widget://fixture")
-        command, show, pause, hide = directive["commands"]
+        command, = directive["commands"]
         document = json.loads((PACKAGE / "documents/document.json").read_text())
         layout = document["mainTemplate"]["items"][0]
         self.assertEqual(command["componentId"], layout["id"])
         self.assertEqual(command["property"], layout["bind"][0]["name"])
         self.assertEqual(command["value"], "2026-12-10")
-        self.assertEqual((show["property"], show["value"]), ("celebrating", True))
-        self.assertEqual(pause, {"type": "Idle", "delay": 650})
-        self.assertEqual((hide["property"], hide["value"]), ("celebrating", False))
 
     def test_pickup_routine_intent_returns_plain_text_without_opening_settings(self):
         event = deepcopy(USER_EVENT)
@@ -259,9 +256,9 @@ class WidgetTests(unittest.TestCase):
         layout = document["mainTemplate"]["items"][0]["item"]["items"]
         actions = next(item for item in layout if item.get("id") == "pickupActions")
         button = next(item for item in actions["items"] if item.get("accessibilityLabel") == "Mark done")
-        taps = button["onPress"]
-        self.assertTrue(all(tap["flags"]["interactionMode"] == "INLINE" for tap in taps))
-        self.assertTrue(all(tap["arguments"][0] == handler.COMPLETE_EVENT for tap in taps))
+        tap, = [command for command in button["onPress"] if command["type"] == "SendEvent"]
+        self.assertEqual(tap["flags"]["interactionMode"], "INLINE")
+        self.assertEqual(tap["arguments"][0], handler.COMPLETE_EVENT)
 
 
 if __name__ == "__main__":

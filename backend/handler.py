@@ -211,11 +211,6 @@ def lambda_handler(event, _context):
                     "commands": [
                         {"type": "SetValue", "componentId": "wasteReminder",
                          "property": "completedPickupId", "value": args[1]},
-                        {"type": "SetValue", "componentId": "wasteReminder",
-                         "property": "celebrating", "value": True},
-                        {"type": "Idle", "delay": 650},
-                        {"type": "SetValue", "componentId": "wasteReminder",
-                         "property": "celebrating", "value": False},
                     ],
                 }]
         return response
