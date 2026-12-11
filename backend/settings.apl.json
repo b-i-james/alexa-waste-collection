@@ -8,6 +8,10 @@
         "label",
         "eventArguments",
         {
+          "name": "components",
+          "default": []
+        },
+        {
           "name": "pendingLabel",
           "default": "Updating…"
         }
@@ -40,7 +44,8 @@
           },
           {
             "type": "SendEvent",
-            "arguments": "${eventArguments}"
+            "arguments": "${eventArguments}",
+            "components": "${components}"
           }
         ],
         "item": {
@@ -69,6 +74,10 @@
         "hint",
         "limit",
         "field",
+        {
+          "name": "id",
+          "default": ""
+        },
         "draft"
       ],
       "item": {
@@ -91,6 +100,7 @@
             "borderWidth": "1dp",
             "item": {
               "type": "EditText",
+              "id": "${id}",
               "text": "${initial}",
               "hint": "${hint || ''}",
               "hintColor": "#CEE2D4",
@@ -219,30 +229,190 @@
                   {
                     "name": "PendingSettingsAction",
                     "value": ""
+                  },
+                  {
+                    "name": "SetupField0",
+                    "value": ""
+                  },
+                  {
+                    "name": "SetupField1",
+                    "value": ""
+                  },
+                  {
+                    "name": "SetupField2",
+                    "value": ""
+                  },
+                  {
+                    "name": "SetupField3",
+                    "value": ""
+                  },
+                  {
+                    "name": "SetupField4",
+                    "value": ""
+                  },
+                  {
+                    "name": "SetupField5",
+                    "value": ""
+                  },
+                  {
+                    "name": "SetupField6",
+                    "value": ""
+                  },
+                  {
+                    "name": "SetupField7",
+                    "value": ""
+                  },
+                  {
+                    "name": "SetupField8",
+                    "value": ""
+                  },
+                  {
+                    "name": "SetupField9",
+                    "value": ""
+                  },
+                  {
+                    "name": "SetupField10",
+                    "value": ""
+                  },
+                  {
+                    "name": "SetupField11",
+                    "value": ""
                   }
                 ],
                 "items": [
                   {
                     "type": "Container",
-                    "when": "${!settings.alertOnly}",
+                    "when": "${!settings.alertOnly && settings.setupStep}",
+                    "spacing": "8dp",
                     "items": [
+                      {
+                        "type": "Text",
+                        "text": "Set up collection service",
+                        "fontSize": "25dp",
+                        "fontWeight": "700",
+                        "color": "#F5FAF1"
+                      },
+                      {
+                        "type": "Text",
+                        "text": "${settings.setupStep == 'country' ? 'Choose your country' : settings.setupStep == 'region' ? 'Choose your state or region' : settings.setupStep == 'provider' ? 'Choose your collection provider' : 'Add the details your provider needs'}",
+                        "fontSize": "20dp",
+                        "color": "#F5FAF1",
+                        "spacing": "4dp"
+                      },
+                      {
+                        "type": "Text",
+                        "when": "${settings.setupStep == 'details' && settings.setupProviderLabel}",
+                        "text": "${'Provider: ' + settings.setupProviderLabel}",
+                        "fontSize": "17dp",
+                        "color": "#BCEFCF",
+                        "spacing": "4dp"
+                      },
+                      {
+                        "type": "Sequence",
+                        "when": "${settings.setupStep != 'details'}",
+                        "data": "${settings.setupOptions || []}",
+                        "width": "100%",
+                        "height": "auto",
+                        "scrollDirection": "vertical",
+                        "numbered": false,
+                        "items": [
+                          {
+                            "type": "Action",
+                            "label": "${data.label}",
+                            "eventArguments": "${['settings:setup-select', settings.setupStep, data.id]}",
+                            "spacing": "6dp"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "Text",
+                        "when": "${settings.setupStep == 'details' && (!settings.setupFields || settings.setupFields.length == 0)}",
+                        "text": "No additional details are needed. Save to check service.",
+                        "fontSize": "17dp",
+                        "color": "#F5FAF1",
+                        "spacing": "4dp"
+                      },
+                      {
+                        "type": "Sequence",
+                        "when": "${settings.setupStep == 'details' && !environment.disallowEditText}",
+                        "data": "${settings.setupFields || []}",
+                        "width": "100%",
+                        "height": "auto",
+                        "scrollDirection": "vertical",
+                        "numbered": false,
+                        "items": [
+                          {
+                            "type": "Field",
+                            "label": "${data.label}",
+                            "hint": "${data.hint || ''}",
+                            "initial": "${data.value || ''}",
+                            "limit": 160,
+                            "field": "${'SetupField' + index}",
+                            "id": "${'setupField' + index}",
+                            "draft": "settingsForm",
+                            "spacing": "8dp"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "Text",
+                        "when": "${settings.setupStep == 'details' && environment.disallowEditText}",
+                        "text": "Use the Alexa app to enter these provider details.",
+                        "fontSize": "16dp",
+                        "color": "#F9CE78",
+                        "spacing": "6dp"
+                      },
+                      {
+                        "type": "Action",
+                        "when": "${settings.setupStep == 'details'}",
+                        "label": "Check collection service",
+                        "pendingLabel": "Checking service…",
+                        "eventArguments": "${['settings:setup-save', settings.setupProvider]}",
+                        "components": [
+                          "setupField0", "setupField1", "setupField2", "setupField3",
+                          "setupField4", "setupField5", "setupField6", "setupField7",
+                          "setupField8", "setupField9", "setupField10", "setupField11"
+                        ],
+                        "spacing": "6dp"
+                      },
+                      {
+                        "type": "Action",
+                        "when": "${settings.setupStep != 'country'}",
+                        "label": "Back",
+                        "eventArguments": ["settings:setup-back"],
+                        "spacing": "4dp"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "Container",
+                    "when": "${!settings.alertOnly && !settings.setupStep}",
+                    "items": [
+                      {
+                        "type": "Action",
+                        "label": "Set up or change collection provider",
+                        "eventArguments": ["settings:setup-start"],
+                        "spacing": "6dp"
+                      },
                       {
                         "type": "Text",
                         "text": "Collection address",
                         "fontSize": "22dp",
                         "fontWeight": "700",
-                        "color": "#F5FAF1"
+                        "color": "#F5FAF1",
+                        "when": "${settings.useSeattleAddress != false}"
                       },
                       {
                         "type": "Text",
                         "text": "Seattle only. We send the address to Seattle Public Utilities for the lookup and don't keep the full address.",
                         "fontSize": "16dp",
                         "color": "#F5FAF1",
-                        "spacing": "6dp"
+                        "spacing": "6dp",
+                        "when": "${settings.useSeattleAddress != false}"
                       },
                       {
                         "type": "Text",
-                        "when": "${settings.notice && !settings.alertOnly}",
+                        "when": "${settings.notice && !settings.alertOnly && settings.useSeattleAddress != false}",
                         "text": "${settings.notice}",
                         "fontSize": "20dp",
                         "spacing": "8dp",
@@ -250,7 +420,7 @@
                       },
                       {
                         "type": "Text",
-                        "when": "${settings.addressIssue == 'permission'}",
+                        "when": "${settings.addressIssue == 'permission' && settings.useSeattleAddress != false}",
                         "text": "In the Alexa app, go to More > Alexa Privacy > Manage Skill Permissions > Device Address. Allow Garbage Day, then reopen settings. Or type your address below.",
                         "fontSize": "16dp",
                         "color": "#F9CE78",
@@ -258,7 +428,7 @@
                       },
                       {
                         "type": "Text",
-                        "when": "${settings.addressIssue == 'missing'}",
+                        "when": "${settings.addressIssue == 'missing' && settings.useSeattleAddress != false}",
                         "text": "This Show has no saved address. In the Alexa app, select Devices > this Show > Device Settings > Device Location. Or type your address below.",
                         "fontSize": "16dp",
                         "color": "#F9CE78",
@@ -266,7 +436,7 @@
                       },
                       {
                         "type": "Text",
-                        "when": "${settings.addressIssue == 'unsupported'}",
+                        "when": "${settings.addressIssue == 'unsupported' && settings.useSeattleAddress != false}",
                         "text": "The Alexa device address is outside Seattle, US. Type a Seattle street address below to check collection service.",
                         "fontSize": "16dp",
                         "color": "#F9CE78",
@@ -278,7 +448,7 @@
                         "fontSize": "16dp",
                         "color": "#F5FAF1",
                         "spacing": "8dp",
-                        "when": "${settings.addressIssue != 'permission'}"
+                        "when": "${settings.addressIssue != 'permission' && settings.useSeattleAddress != false}"
                       },
                       {
                         "type": "Action",
@@ -287,6 +457,7 @@
                         "eventArguments": [
                           "settings:device"
                         ],
+                        "when": "${settings.useSeattleAddress != false}",
                         "spacing": "4dp"
                       },
                       {
@@ -298,18 +469,19 @@
                         "limit": 160,
                         "field": "DraftAddress",
                         "draft": "settingsForm",
+                        "when": "${settings.useSeattleAddress != false}",
                         "spacing": "6dp"
                       },
                       {
                         "type": "Text",
-                        "when": "${environment.disallowEditText}",
+                        "when": "${environment.disallowEditText && settings.useSeattleAddress != false}",
                         "text": "If this screen cannot accept typing, use the Alexa app to set the Device Address permission, then retry.",
                         "fontSize": "15dp",
                         "color": "#F5FAF1",
                         "spacing": "4dp"
                       },
                       {
-                        "when": "${!environment.disallowEditText}",
+                        "when": "${!environment.disallowEditText && settings.useSeattleAddress != false}",
                         "type": "Action",
                         "label": "Look up typed address",
                         "pendingLabel": "Looking up address…",
