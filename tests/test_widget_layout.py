@@ -19,8 +19,10 @@ class WidgetLayoutTests(unittest.TestCase):
         heading = next(node for node in self.text_nodes if "Next trash and recycling pickup" in node["text"])
         date = next(node for node in self.text_nodes if node["text"] == "${reminder.pickupDateText || reminder.nextPickupText}")
 
-        self.assertEqual(heading["fontSize"], "5vw")
-        self.assertEqual(date["fontSize"], "7vw")
+        self.assertEqual(heading["fontSize"], "6vw")
+        self.assertEqual(heading["maxLines"], 2)
+        self.assertEqual(date["fontSize"], "${reminder.pickupDateText ? '12vw' : '8vw'}")
+        self.assertEqual(date["maxLines"], "${reminder.pickupDateText ? 2 : 4}")
         self.assertIn("reminder.recycling", heading["text"])
         self.assertIn("reminder.pickupDateText", heading["display"])
         self.assertIn("reminder.nextPickupText", date["display"])
@@ -36,6 +38,7 @@ class WidgetLayoutTests(unittest.TestCase):
 
         self.assertIn("!(reminder.addressConfigured == false)", no_pickup["display"])
         self.assertIn("addressConfigured == false", set_address["display"])
+        self.assertGreaterEqual(int(no_pickup["fontSize"].removesuffix("vw")), 8)
         command, = set_address["onPress"]
         self.assertEqual(command["arguments"], ["waste-reminder:settings"])
         self.assertGreaterEqual(int(set_address["height"].removesuffix("dp")), 48)
@@ -54,17 +57,18 @@ class WidgetLayoutTests(unittest.TestCase):
         self.assertEqual(icon["type"], "VectorGraphic")
         self.assertEqual(self.document["graphics"][icon["source"]]["type"], "AVG")
 
-    def test_manifest_version_is_1_4_0(self):
+    def test_manifest_version_is_1_4_1(self):
         manifest = json.loads(Path("skill-package/dataStorePackages/waste-reminder/manifest.json").read_text())
 
-        self.assertEqual(manifest["manifest"]["version"], "1.4.0")
+        self.assertEqual(manifest["manifest"]["version"], "1.4.1")
 
     def test_holiday_explanation_remains_visible_for_any_status(self):
         holiday = next(node for node in self.text_nodes if node.get("text") == "${reminder.holidayText}")
 
         self.assertIn("reminder.holidayText", holiday["display"])
         self.assertIn("status == 'active'", holiday["color"])
-        self.assertEqual(holiday["maxLines"], 2)
+        self.assertEqual(holiday["fontSize"], "${status == 'active' ? '4.5vw' : '6vw'}")
+        self.assertEqual(holiday["maxLines"], "${status == 'active' ? 2 : 3}")
 
     def test_active_alert_and_inline_completion_fast_path_are_preserved(self):
         active_title = next(node for node in self.text_nodes if "Take out the trash" in node["text"])
@@ -72,7 +76,8 @@ class WidgetLayoutTests(unittest.TestCase):
         command, = button["onPress"]
         status = next(value for value in self.root["bind"] if value["name"] == "status")
 
-        self.assertEqual(active_title["fontSize"], "9vw")
+        self.assertEqual(active_title["fontSize"], "${reminder.holidayText || reminder.choreName ? '10vw' : '12vw'}")
+        self.assertEqual(active_title["maxLines"], 3)
         self.assertEqual(active_title["color"], "#FFFFFF")
         self.assertIn("reminder.recycling", active_title["text"])
         self.assertIn("status == 'active' && reminder.pickupId", button["display"])

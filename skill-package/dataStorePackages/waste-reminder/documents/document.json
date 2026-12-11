@@ -54,7 +54,7 @@
                 {
                   "type": "Text",
                   "text": "Waste collection",
-                  "fontSize": "4vw",
+                  "fontSize": "4.5vw",
                   "fontWeight": "500",
                   "color": "#DCE8E2",
                   "grow": 1
@@ -121,29 +121,29 @@
                   "type": "Text",
                   "display": "${status != 'active' && reminder.pickupDateText ? 'normal' : 'none'}",
                   "text": "${reminder.recycling ? 'Next trash and recycling pickup' : 'Next trash pickup'}",
-                  "fontSize": "5vw",
+                  "fontSize": "6vw",
                   "fontWeight": "600",
                   "color": "#C5D6CD",
-                  "maxLines": 1
+                  "maxLines": 2
                 },
                 {
                   "type": "Text",
                   "display": "${status != 'active' && reminder.nextPickupText ? 'normal' : 'none'}",
                   "text": "${reminder.pickupDateText || reminder.nextPickupText}",
-                  "fontSize": "7vw",
+                  "fontSize": "${reminder.pickupDateText ? '12vw' : '8vw'}",
                   "fontWeight": "700",
                   "color": "#FFFFFF",
-                  "maxLines": 2,
+                  "maxLines": "${reminder.pickupDateText ? 2 : 4}",
                   "spacing": "3dp"
                 },
                 {
                   "type": "Text",
                   "display": "${status == 'active' ? 'normal' : 'none'}",
                   "text": "${reminder.recycling ? 'Take out the trash and recycling' : 'Take out the trash'}",
-                  "fontSize": "9vw",
+                  "fontSize": "${reminder.holidayText || reminder.choreName ? '10vw' : '12vw'}",
                   "fontWeight": "700",
                   "color": "#FFFFFF",
-                  "maxLines": 2
+                  "maxLines": 3
                 },
                 {
                   "type": "Text",
@@ -158,7 +158,7 @@
                   "type": "Text",
                   "display": "${status == 'completed' ? 'normal' : 'none'}",
                   "text": "Done",
-                  "fontSize": "4vw",
+                  "fontSize": "6vw",
                   "fontWeight": "500",
                   "color": "#E5EDEF",
                   "spacing": "6dp"
@@ -167,7 +167,7 @@
                   "type": "Text",
                   "display": "${status == 'expired' ? 'normal' : 'none'}",
                   "text": "Reminder expired",
-                  "fontSize": "4vw",
+                  "fontSize": "6vw",
                   "fontWeight": "500",
                   "color": "#E5EDEF"
                 },
@@ -175,7 +175,7 @@
                   "type": "Text",
                   "display": "${status == 'idle' && !reminder.nextPickupText && !(reminder.addressConfigured == false) ? 'normal' : 'none'}",
                   "text": "No upcoming pickup",
-                  "fontSize": "6vw",
+                  "fontSize": "9vw",
                   "fontWeight": "600",
                   "color": "#FFFFFF",
                   "maxLines": 2
@@ -184,7 +184,7 @@
                   "type": "Text",
                   "display": "${status == 'idle' && reminder.addressConfigured == false ? 'normal' : 'none'}",
                   "text": "See your Seattle pickup dates",
-                  "fontSize": "6vw",
+                  "fontSize": "9vw",
                   "fontWeight": "600",
                   "color": "#FFFFFF",
                   "maxLines": 2
@@ -221,7 +221,8 @@
                       "text": "Set collection address",
                       "textAlign": "center",
                       "textAlignVertical": "center",
-                      "fontSize": "16dp",
+                      "fontSize": "${viewport.width < 230 ? '16dp' : '20dp'}",
+                      "maxLines": 2,
                       "fontWeight": "600",
                       "color": "#182D24"
                     }
@@ -232,17 +233,17 @@
                   "type": "Text",
                   "display": "${reminder.holidayText ? 'normal' : 'none'}",
                   "text": "${reminder.holidayText}",
-                  "fontSize": "4vw",
+                  "fontSize": "${status == 'active' ? '4.5vw' : '6vw'}",
                   "fontWeight": "600",
                   "color": "${status == 'active' ? '#FFE08A' : '#F0C979'}",
-                  "maxLines": 2,
+                  "maxLines": "${status == 'active' ? 2 : 3}",
                   "spacing": "6dp"
                 },
                 {
                   "type": "Text",
                   "display": "${reminder.choreName ? 'normal' : 'none'}",
                   "text": "${'On trash duty: ' + reminder.choreName}",
-                  "fontSize": "5vw",
+                  "fontSize": "${status == 'active' ? '5vw' : '6vw'}",
                   "fontWeight": "700",
                   "color": "#FFFFFF",
                   "maxLines": 2,
@@ -280,7 +281,7 @@
                       "text": "Mark done",
                       "textAlign": "center",
                       "textAlignVertical": "center",
-                      "fontSize": "16dp",
+                      "fontSize": "20dp",
                       "fontWeight": "700",
                       "color": "#5A160D"
                     }
