@@ -608,19 +608,23 @@ class WasteService:
         waste = "trash and recycling" if state["recycling"] else "trash"
         return f"Don't forget to take out the {waste}!"
 
-    def tick(self, now):
-        if not self.store.acquire_tick(int(now.timestamp())):
+    def tick(self, now, phase="delivery", remaining_time_ms=None):
+        if phase not in ("delivery", "provider"):
+            raise ValueError("Unexpected scheduler phase")
+        if not self.store.acquire_tick(int(now.timestamp()), phase):
             return
-        phases = ("delivery", "provider") if int(now.timestamp()) // 60 % 2 == 0 else ("provider", "delivery")
-        for phase in phases:
-            for current in self.store.users(phase):
-                try:
-                    if phase == "delivery":
-                        self._refresh_household(current, now)
-                    elif self._refresh_provider(current, now):
-                        break
-                except Exception:
-                    LOGGER.warning("Could not finish a scheduled household refresh.")
+        # Provider calls can include four five-second requests; leave time for
+        # those calls and the final DynamoDB write before the Lambda deadline.
+        reserve_ms = 25000 if phase == "provider" else 10000
+        can_continue = lambda: remaining_time_ms is None or remaining_time_ms() > reserve_ms
+        for current in self.store.users(phase, can_continue):
+            try:
+                if phase == "delivery":
+                    self._refresh_household(current, now)
+                else:
+                    self._refresh_provider(current, now)
+            except Exception:
+                LOGGER.warning("Could not finish a scheduled household refresh.")
 
     def _refresh_household(self, current, now):
         pending = current.get("pendingLifecycle")

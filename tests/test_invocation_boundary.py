@@ -23,7 +23,17 @@ class InvocationBoundaryTests(unittest.TestCase):
                     handler.scheduler_handler(event, None)
             service.assert_not_called()
             self.assertEqual(handler.scheduler_handler({"action": handler.TICK_EVENT}, None), {"status": "completed"})
-            service.return_value.tick.assert_called_once()
+            self.assertEqual(handler.scheduler_handler({"action": handler.CALENDAR_EVENT}, None), {"status": "completed"})
+            self.assertEqual([call.args[1] for call in service.return_value.tick.call_args_list], ["delivery", "provider"])
+
+    def test_scheduler_passes_remaining_time_callback(self):
+        context = Mock()
+        context.get_remaining_time_in_millis.return_value = 33000
+        with patch.dict(os.environ, {"WASTE_TABLE_NAME": "table"}), patch.object(handler, "service") as app:
+            handler.scheduler_handler({"action": handler.CALENDAR_EVENT}, context)
+        args = app.return_value.tick.call_args.args
+        self.assertEqual(args[1], "provider")
+        self.assertEqual(args[2](), 33000)
 
     def test_operator_accepts_only_exact_test_commands(self):
         with patch.dict(os.environ, {"WASTE_TABLE_NAME": "table", "WASTE_WIDGET_TEST_ENABLED": "true"}), patch.object(handler, "service") as service, patch.object(handler.widget_test, "command", return_value={"status": "active"}) as command:

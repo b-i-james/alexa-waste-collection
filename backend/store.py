@@ -34,12 +34,12 @@ class DynamoStore:
             raise
         return True
 
-    def acquire_tick(self, now: int) -> bool:
+    def acquire_tick(self, now: int, phase="delivery") -> bool:
         # A refresh has a 45-second timeout. The lease keeps two asynchronous
         # deliveries from writing older states after a newer one.
         try:
             self.table.update_item(
-                Key={"userId": "widget-refresh-lease"},
+                Key={"userId": "widget-refresh-lease" if phase == "delivery" else "widget-calendar-lease"},
                 UpdateExpression="SET leaseUntil = :lease",
                 ConditionExpression="attribute_not_exists(leaseUntil) OR leaseUntil <= :now",
                 ExpressionAttributeValues={":lease": now + 55, ":now": now},
@@ -78,21 +78,34 @@ class DynamoStore:
             if getattr(error, "response", {}).get("Error", {}).get("Code") != "ConditionalCheckFailedException":
                 raise
 
-    def users(self, phase, limit=10):
-        """Advance the durable cursor before yielding each scanned record."""
+    def users(self, phase, can_continue, limit=500, page_size=25):
+        """Resume scans after the last record checkpointed before processing."""
         cursor_id = f"widget-refresh-cursor#{phase}"
         cursor = self.table.get_item(Key={"userId": cursor_id}, ConsistentRead=True).get("Item", {}).get("cursor")
-        for _ in range(limit):
-            args = {"ConsistentRead": True, "Limit": 1}
+
+        def checkpoint(key):
+            self.table.update_item(
+                Key={"userId": cursor_id}, UpdateExpression="SET cursor = :cursor",
+                ExpressionAttributeValues={":cursor": key or {}},
+            )
+
+        scanned = 0
+        while scanned < limit and can_continue():
+            args = {"ConsistentRead": True, "Limit": min(page_size, limit - scanned)}
             if cursor:
                 args["ExclusiveStartKey"] = cursor
             page = self.table.scan(**args)
-            cursor = page.get("LastEvaluatedKey")
-            self.table.update_item(
-                Key={"userId": cursor_id}, UpdateExpression="SET cursor = :cursor",
-                ExpressionAttributeValues={":cursor": cursor or {}},
-            )
-            for item in page.get("Items", []):
+            items = page.get("Items", [])
+            scanned += page.get("ScannedCount", len(items))
+            for item in items:
+                if not can_continue():
+                    return
+                if not (item.get("devices") or item.get("pendingLifecycle") or item.get("pendingEchoCleanup")):
+                    continue
+                cursor = {"userId": item["userId"]}
+                checkpoint(cursor)
                 yield item
+            cursor = page.get("LastEvaluatedKey")
+            checkpoint(cursor)
             if not cursor:
                 return

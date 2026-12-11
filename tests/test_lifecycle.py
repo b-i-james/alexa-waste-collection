@@ -35,10 +35,10 @@ class Store:
     def release_delivery(self, user_id, lease):
         self.locked = False
 
-    def acquire_tick(self, now):
+    def acquire_tick(self, now, phase="delivery"):
         return True
 
-    def users(self, phase):
+    def users(self, phase, can_continue):
         return [self.get('alice')]
 
 

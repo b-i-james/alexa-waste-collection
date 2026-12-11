@@ -42,10 +42,10 @@ class FakeStore:
     def user(self):
         return self.rows[USER]
 
-    def users(self, phase):
+    def users(self, phase, can_continue):
         yield deepcopy(self.user)
 
-    def acquire_tick(self, _now):
+    def acquire_tick(self, _now, phase="delivery"):
         return True
 
     def try_acquire_delivery(self, _user_id):

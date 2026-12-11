@@ -19,6 +19,7 @@ KEY = "state"
 COMPLETE_EVENT = "waste-reminder:complete"
 SETTINGS_EVENT = "waste-reminder:settings"
 TICK_EVENT = "refresh-waste-reminders"
+CALENDAR_EVENT = "refresh-waste-calendars"
 USER_EVENT = "Alexa.Presentation.APL.UserEvent"
 INSTALLED = "Alexa.DataStore.PackageManager.UsagesInstalled"
 REMOVED = "Alexa.DataStore.PackageManager.UsagesRemoved"
@@ -252,12 +253,17 @@ def operator_handler(event, _context):
     return widget_test.command(service(), verb, datetime.now(timezone.utc), expected_target_hash)
 
 
-def scheduler_handler(event, _context):
-    if event != {"action": TICK_EVENT}:
+def scheduler_handler(event, context):
+    if event == {"action": TICK_EVENT}:
+        phase = "delivery"
+    elif event == {"action": CALENDAR_EVENT}:
+        phase = "provider"
+    else:
         raise PermissionError("Unexpected scheduler event")
     if not os.getenv("WASTE_TABLE_NAME"):
         raise RuntimeError("Scheduler requires a state table")
-    service().tick(datetime.now(timezone.utc))
+    remaining = context.get_remaining_time_in_millis if context is not None else None
+    service().tick(datetime.now(timezone.utc), phase, remaining)
     return {"status": "completed"}
 
 

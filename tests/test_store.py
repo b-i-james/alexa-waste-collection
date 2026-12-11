@@ -60,9 +60,18 @@ class FakeTable:
 
     def scan(self, **kwargs):
         self.calls.append(kwargs)
-        if not kwargs.get("ExclusiveStartKey"):
-            return {"Items": [{"userId": "a", "revision": Decimal(1)}], "LastEvaluatedKey": {"userId": "a"}}
-        return {"Items": [{"userId": "b", "revision": Decimal(2)}]}
+        rows = [
+            {"userId": "a", "devices": ["show"]},
+            {"userId": "inert"},
+            {"userId": "b", "devices": ["show"]},
+        ]
+        start = kwargs.get("ExclusiveStartKey", {}).get("userId")
+        offset = next((i + 1 for i, row in enumerate(rows) if row["userId"] == start), 0)
+        result = rows[offset:offset + kwargs["Limit"]]
+        page = {"Items": deepcopy(result), "ScannedCount": len(result)}
+        if offset + len(result) < len(rows):
+            page["LastEvaluatedKey"] = {"userId": result[-1]["userId"]}
+        return page
 
 
 class StoreTests(unittest.TestCase):
@@ -124,15 +133,42 @@ class StoreTests(unittest.TestCase):
             self.store.release_delivery("a", "token")
 
     def test_cursor_is_saved_before_yield_and_resumes_after_interruption(self):
-        users = self.store.users("delivery", limit=1)
+        users = self.store.users("delivery", lambda: True, page_size=3)
         self.assertEqual(next(users)["userId"], "a")
         self.assertEqual(self.table.items["widget-refresh-cursor#delivery"]["cursor"], {"userId": "a"})
         users.close()
-        self.assertEqual([u["userId"] for u in self.store.users("delivery", limit=1)], ["b"])
+        self.assertEqual([u["userId"] for u in self.store.users("delivery", lambda: True, page_size=3)], ["b"])
         self.assertEqual(self.table.items["widget-refresh-cursor#delivery"]["cursor"], {})
-        self.assertEqual([u["userId"] for u in self.store.users("provider", limit=1)], ["a"])
+        self.assertEqual(next(self.store.users("provider", lambda: True))["userId"], "a")
         scans = [call for call in self.table.calls if "Limit" in call]
-        self.assertTrue(all(call["ConsistentRead"] and call["Limit"] == 1 for call in scans))
+        self.assertTrue(all(call["ConsistentRead"] for call in scans))
+        self.assertEqual(scans[0]["Limit"], 3)
+
+    def test_budget_stop_does_not_checkpoint_unprocessed_record(self):
+        budget = iter([True, True, False])
+        self.assertEqual([u["userId"] for u in self.store.users("delivery", lambda: next(budget), page_size=3)], ["a"])
+        self.assertEqual(self.table.items["widget-refresh-cursor#delivery"]["cursor"], {"userId": "a"})
+        self.assertEqual([u["userId"] for u in self.store.users("delivery", lambda: True)], ["b"])
+
+    def test_batch_scans_500_households_in_twenty_pages(self):
+        rows = [{"userId": f"household-{i:03}", "devices": ["show"]} for i in range(500)]
+        def scan(**kwargs):
+            cursor = kwargs.get("ExclusiveStartKey", {}).get("userId")
+            start = int(cursor[-3:]) + 1 if cursor else 0
+            batch = rows[start:start + kwargs["Limit"]]
+            page = {"Items": batch, "ScannedCount": len(batch)}
+            if start + len(batch) < len(rows):
+                page["LastEvaluatedKey"] = {"userId": batch[-1]["userId"]}
+            return page
+        with patch.object(self.table, "scan", side_effect=scan) as calls:
+            self.assertEqual(len(list(self.store.users("delivery", lambda: True))), 500)
+            self.assertEqual(calls.call_count, 20)
+
+    def test_tick_leases_are_independent(self):
+        self.assertTrue(self.store.acquire_tick(100, "delivery"))
+        self.assertTrue(self.store.acquire_tick(100, "provider"))
+        self.assertFalse(self.store.acquire_tick(101, "delivery"))
+        self.assertFalse(self.store.acquire_tick(101, "provider"))
 
 
 if __name__ == "__main__":

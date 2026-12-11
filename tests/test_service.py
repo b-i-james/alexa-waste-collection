@@ -30,7 +30,7 @@ class FakeStore:
         self.user = deepcopy(new | {"revision": old["revision"] + 1})
         return True
 
-    def acquire_tick(self, _now):
+    def acquire_tick(self, _now, phase="delivery"):
         return True
 
     def try_acquire_delivery(self, user_id):
@@ -40,7 +40,7 @@ class FakeStore:
     def release_delivery(self, user_id, token):
         assert (user_id, token) == (self.user["userId"], "test-delivery-lease")
 
-    def users(self, phase):
+    def users(self, phase, can_continue):
         yield deepcopy(self.user)
 
 
@@ -172,37 +172,44 @@ class ServiceTests(unittest.TestCase):
                 self.store.user["profile"]["pickups"] = [material_row]
                 self.assertIsNone(self.app.pickup_routine(USER, FIRST, PICKUP_DAY))
 
-    def test_failed_household_write_does_not_stop_the_shared_refresh(self):
+    def test_delivery_continues_after_a_household_failure(self):
         first = self.store.user
         second = first | {"userId": "next-household", "profile": {}}
         now = ACTIVE + timedelta(hours=6)
         with (
             patch.object(self.store, "users", return_value=[first, second]),
-            patch.object(self.store, "put", side_effect=RuntimeError("write rejected")),
-            patch.object(self.app, "refresh_calendar", return_value={}),
-            patch.object(self.app, "publish") as publish,
+            patch.object(self.app, "publish", side_effect=[RuntimeError("private detail"), None]) as publish,
             self.assertLogs(service.LOGGER, level="WARNING") as logs,
         ):
             self.app.tick(now)
         self.assertEqual([call.args[0] for call in publish.call_args_list], [USER, "next-household"])
-        self.assertNotIn("write rejected", " ".join(logs.output))
+        self.assertNotIn("private detail", " ".join(logs.output))
 
-    def test_provider_failure_is_backed_off_and_delivery_continues(self):
+    def test_provider_failure_is_backed_off_and_delivery_is_independent(self):
         now = ACTIVE + timedelta(hours=6)
         with patch.object(self.app, "refresh_calendar", side_effect=RuntimeError("failed")) as refresh:
-            self.app.tick(now)
-            self.app.tick(now + timedelta(minutes=1))
+            self.app.tick(now, "provider")
+            self.app.tick(now + timedelta(minutes=1), "provider")
             self.assertEqual(refresh.call_count, 1)
-            self.app.tick(now + timedelta(hours=1))
+            self.app.tick(now, "delivery")
+            self.assertTrue(self.send.called)
+            self.app.tick(now + timedelta(hours=1), "provider")
             self.assertEqual(refresh.call_count, 2)
-        self.assertTrue(self.send.called)
 
-    def test_phase_priority_alternates_each_minute(self):
+    def test_phases_are_isolated(self):
         with patch.object(self.store, "users", return_value=[]) as users:
-            self.app.tick(ACTIVE)
-            self.app.tick(ACTIVE + timedelta(minutes=1))
-        self.assertEqual([call.args[0] for call in users.call_args_list],
-                         ["delivery", "provider", "provider", "delivery"])
+            self.app.tick(ACTIVE, "delivery")
+            self.app.tick(ACTIVE, "provider")
+        self.assertEqual([call.args[0] for call in users.call_args_list], ["delivery", "provider"])
+
+    def test_time_budget_is_phase_specific(self):
+        with patch.object(self.store, "users", return_value=[]) as users:
+            self.app.tick(ACTIVE, "delivery", lambda: 10000)
+            self.assertFalse(users.call_args.args[1]())
+            self.app.tick(ACTIVE, "provider", lambda: 25000)
+            self.assertFalse(users.call_args.args[1]())
+            self.app.tick(ACTIVE, "provider", lambda: 25001)
+            self.assertTrue(users.call_args.args[1]())
 
     def test_calendar_refresh_keeps_recent_past_but_discards_old_and_stale_future_rows(self):
         schedule = SimpleNamespace(prem_code="prem", pickups=(
