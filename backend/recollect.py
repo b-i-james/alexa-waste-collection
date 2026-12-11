@@ -1,4 +1,4 @@
-"""Restricted ReCollect feed boundary; schedule parsing is not yet enabled.
+"""Restricted ReCollect feed adapter.
 
 The documented ReCollect URL shape comes from the pinned upstream
 ``doc/ics/recollect.md``. A calendar URL identifies a household and must not be
@@ -46,11 +46,7 @@ def _canonical_url(value: str) -> str:
 
 
 def fetch_feed(url: str) -> bytes:
-    """Fetch a documented ReCollect feed without following redirects.
-
-    This is an audited input/network boundary, not a usable schedule adapter.
-    Feed recurrence and material interpretation require separate verification.
-    """
+    """Fetch a documented ReCollect feed without following redirects."""
     try:
         canonical = _canonical_url(url)
         request = Request(canonical, headers={"Accept": "text/calendar"})
@@ -101,7 +97,9 @@ def get_collections(values: dict, timezone: str):
             if not isinstance(day, date) or isinstance(day, datetime):
                 raise ValueError("unsupported date")
             title = str(event["SUMMARY"]).strip().lower()
-            parts = [piece.strip() for piece in re.split(r"\s*,\s*|\s+and\s+", title)]
+            parts = [title] if title in names else [
+                piece.strip() for piece in re.split(r"\s*,\s*(?:and\s+)?|\s+and\s+", title)
+            ]
             streams = {names[piece] for piece in parts if piece in names}
             if streams and any(piece not in names for piece in parts):
                 raise ValueError("ambiguous materials")

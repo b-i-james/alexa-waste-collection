@@ -12,6 +12,21 @@ class AlexaSetupTests(unittest.TestCase):
         self.now = datetime(2026, 12, 10, tzinfo=timezone.utc)
         self.system = {"device": {"deviceId": "fixture", "supportedInterfaces": {"Alexa.Presentation.APL": {}}}}
 
+    def test_setup_by_voice_explains_us_only_and_accepts_us(self):
+        app = Mock()
+        app.settings.return_value = {"status": "idle", "setupStep": "region"}
+        slot = {"value": "Canada"}
+        request = {"type": "IntentRequest", "intent": {
+            "name": "SetupCollectionIntent", "slots": {"country": slot},
+        }}
+        outside_us = handler.settings_event(app, request, self.system, "user", "device", self.now)
+        self.assertIn("United States", outside_us["response"]["outputSpeech"]["text"])
+        app.edit_setup.assert_not_called()
+        slot["value"] = "U.S."
+        accepted = handler.settings_event(app, request, self.system, "user", "device", self.now)
+        app.edit_setup.assert_any_call("user", "device", step="country", choice="US")
+        self.assertIn("directives", accepted["response"])
+
     def test_manual_address_event_is_silent_and_writes_only_when_requested(self):
         app = Mock()
         app.settings.return_value = {"status": "idle"}

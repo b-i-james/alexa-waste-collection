@@ -1,6 +1,7 @@
 import unittest
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timedelta
+from decimal import Decimal
 import json
 from unittest.mock import Mock, patch
 from types import SimpleNamespace
@@ -74,6 +75,75 @@ class ServiceTests(unittest.TestCase):
     def test_idle_widget_can_tell_when_address_has_not_been_saved(self):
         state = service.widget_state({}, FIRST, ACTIVE)
         self.assertFalse(state["addressConfigured"])
+
+    def test_national_profile_uses_pickup_local_time(self):
+        self.store.user["profile"]["timezone"] = "America/New_York"
+        local_before_cutoff = datetime.fromisoformat("2026-12-10T13:59:00+00:00")
+        local_after_cutoff = datetime.fromisoformat("2026-12-10T14:00:00+00:00")
+        self.assertEqual(self.app.pickup_routine(USER, FIRST, local_before_cutoff),
+                         "Don't forget to take out the trash and recycling!")
+        self.assertIsNone(self.app.pickup_routine(USER, FIRST, local_after_cutoff))
+        self.assertEqual(service.widget_state(self.store.user, FIRST, local_after_cutoff)["pickupId"], "2026-12-17")
+
+    def test_country_gate_draft_and_encrypted_provider_lookup(self):
+        self.store.user.pop("profile")
+        cipher = Mock()
+        cipher.encrypt.return_value = "opaque"
+        cipher.decrypt.return_value = {"house_number": "42", "street_name": "Synthetic Lane", "zipcode": "15201"}
+        self.app.provider_cipher = cipher
+        self.assertEqual(self.app.settings(USER, FIRST, ACTIVE)["setupStep"], "country")
+        with self.assertRaisesRegex(ValueError, "United States"):
+            self.app.edit_setup(USER, FIRST, step="country", choice="other")
+        self.app.edit_setup(USER, FIRST, step="country", choice="US")
+        self.assertEqual(self.app.settings(USER, SECOND, ACTIVE)["setupStep"], "country")
+        self.app.edit_setup(USER, FIRST, step="region", choice="PA")
+        self.app.edit_setup(USER, FIRST, step="provider", choice="city-of-pittsburgh")
+        self.assertEqual(len(self.app.settings(USER, FIRST, ACTIVE)["setupFields"]), 3)
+        components = {"setupField0": {"text": "42"}, "setupField1": "Synthetic Lane",
+                      "setupField2": "15201", "setupField3": None}
+        schedule = SimpleNamespace(pickups=(service.seattle.Pickup(service.date(2026, 12, 10), True, False),))
+        with patch("backend.us_sources.get_collections", return_value=schedule) as provider:
+            self.app.save_setup(USER, FIRST, "city-of-pittsburgh", components, ACTIVE)
+            provider.assert_called_once_with("pgh_st", cipher.decrypt.return_value, "America/New_York")
+            profile = self.store.user["profile"]
+            self.assertEqual(profile["providerConfig"], "opaque")
+            self.assertNotIn("Synthetic Lane", json.dumps(self.store.user))
+            self.assertTrue(self.app.settings(USER, FIRST, ACTIVE)["addressConfigured"])
+            self.assertNotIn("setupStep", self.app.settings(USER, FIRST, ACTIVE))
+            self.app.refresh_calendar(USER, profile, ACTIVE)
+            cipher.decrypt.assert_called_once_with(USER, "city-of-pittsburgh", "opaque")
+
+    def test_existing_seattle_profile_can_cancel_provider_change(self):
+        self.app.edit_setup(USER, FIRST, start=True)
+        self.assertEqual(self.app.settings(USER, FIRST, ACTIVE)["setupStep"], "country")
+        self.app.edit_setup(USER, FIRST, cancel=True)
+        self.assertNotIn("setupStep", self.app.settings(USER, FIRST, ACTIVE))
+        self.assertTrue(self.app.settings(USER, FIRST, ACTIVE)["useSeattleAddress"])
+
+    def test_manual_setup_is_free_per_device_and_syncs_only_while_entitled(self):
+        self.store.user.pop("profile")
+        for step, choice in (("country", "US"), ("region", "AK"), ("provider", "manual")):
+            self.app.edit_setup(USER, FIRST, step=step, choice=choice)
+        self.assertTrue(self.app.settings(USER, FIRST, ACTIVE)["setupManual"])
+        self.app.save_setup(USER, FIRST, "manual", {
+            "setupField0": "2026-12-10", "setupField2": "2026-12-10",
+            "setupField3": "2", "setupField6": "Alaska",
+        }, ACTIVE)
+        self.store.user["manualByDevice"][FIRST]["rules"]["recycling"]["interval_weeks"] = Decimal(2)
+        state = service.widget_state(self.store.user, FIRST, ACTIVE)
+        self.assertTrue(state["recycling"])
+        self.assertTrue(state["addressConfigured"])
+        self.assertFalse(service.widget_state(self.store.user, SECOND, ACTIVE)["addressConfigured"])
+        self.assertTrue(self.app.mark_done(USER, FIRST, "2026-12-10", ACTIVE))
+        self.assertEqual(service.widget_state(self.store.user, FIRST, ACTIVE)["status"], "completed")
+        self.app.set_entitlement(USER, (ACTIVE + timedelta(days=1)).isoformat())
+        self.assertEqual(service.widget_state(self.store.user, SECOND, ACTIVE)["status"], "active")
+        self.assertTrue(self.app.mark_done(USER, SECOND, "2026-12-10", ACTIVE))
+        self.assertEqual(service.widget_state(self.store.user, FIRST, ACTIVE)["status"], "completed")
+        self.app.set_entitlement(USER, ACTIVE.isoformat())
+        self.assertFalse(service.widget_state(self.store.user, SECOND, ACTIVE)["addressConfigured"])
+        self.app.clear_settings(USER, FIRST, ACTIVE)
+        self.assertFalse(service.widget_state(self.store.user, FIRST, ACTIVE)["addressConfigured"])
 
     def test_legacy_pickup_rows_default_to_trash_and_no_food_yard(self):
         state = service.widget_state(self.store.user, FIRST, ACTIVE)

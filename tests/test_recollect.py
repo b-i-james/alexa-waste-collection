@@ -1,4 +1,5 @@
 import unittest
+from importlib.util import find_spec
 from unittest.mock import MagicMock, patch
 
 from backend import recollect
@@ -49,6 +50,7 @@ class RecollectBoundaryTests(unittest.TestCase):
         self.assertIsNone(error.exception.__cause__)
 
 
+@unittest.skipUnless(find_spec("icalendar"), "Install requirements-us-pilot.txt for ReCollect parser tests")
 class RecollectParserTests(unittest.TestCase):
     def calendar(self, content):
         return ("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" + content + "END:VCALENDAR\r\n").encode()

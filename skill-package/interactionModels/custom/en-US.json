@@ -22,6 +22,19 @@
           ]
         },
         {
+          "name": "SetupCollectionIntent",
+          "slots": [
+            {"name": "country", "type": "AMAZON.Country"}
+          ],
+          "samples": [
+            "set up collection service",
+            "start setup",
+            "set up collection service in {country}",
+            "set up in {country}",
+            "I live in {country}"
+          ]
+        },
+        {
           "name": "ShowReminderIntent",
           "samples": [
             "show the trash reminder",

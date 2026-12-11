@@ -3,7 +3,7 @@
   "packageType": "APL_PACKAGE",
   "manifest": {
     "id": "waste-reminder",
-    "version": "1.7.2",
+    "version": "1.8.0",
     "installStateChanges": "INFORM",
     "presentationDefinitions": [
       {

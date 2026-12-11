@@ -8,7 +8,8 @@ from time import perf_counter
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from backend import seattle, settings, widget_test
+from backend import settings, us_setup, widget_test
+from backend.provider_privacy import ProviderConfigCipher, ProviderConfigError
 from backend.service import WasteService
 from backend.store import DynamoStore
 
@@ -81,10 +82,12 @@ def service():
     import boto3
 
     table = boto3.resource("dynamodb").Table(os.environ["WASTE_TABLE_NAME"])
+    provider_key = os.getenv("WASTE_PROVIDER_CONFIG_KEY_ARN")
     return WasteService(
         DynamoStore(table), send_devices,
         self_hosted=os.getenv("WASTE_SELF_HOSTED") == "true",
         widget_tests=os.getenv("WASTE_WIDGET_TEST_ENABLED") == "true",
+        provider_cipher=ProviderConfigCipher(boto3.client("kms"), provider_key) if provider_key else None,
     )
 
 
@@ -108,7 +111,21 @@ def settings_event(app, request, system, user_id, device_id, now, *, notice=""):
     address_issue = ""
     alert_only = False
     if request["type"] in {"LaunchRequest", "IntentRequest"}:
-        alert_only = request.get("intent", {}).get("name") == "ShowReminderIntent"
+        intent = request.get("intent", {})
+        alert_only = intent.get("name") == "ShowReminderIntent"
+        if intent.get("name") == "SetupCollectionIntent":
+            country = intent.get("slots", {}).get("country", {}).get("value")
+            if country and "".join(char for char in country.casefold() if char.isalpha()) not in {
+                "us", "usa", "unitedstates", "unitedstatesofamerica", "america",
+            }:
+                return {"version": "1.0", "response": {
+                    "outputSpeech": {"type": "PlainText", "text": us_setup.OUTSIDE_US},
+                    "shouldEndSession": True,
+                }}
+            if "Alexa.Presentation.APL" in system.get("device", {}).get("supportedInterfaces", {}):
+                app.edit_setup(user_id, device_id, start=True)
+                if country:
+                    app.edit_setup(user_id, device_id, step="country", choice="US")
         refresh_entitlement(app, system, user_id, now)
         if "Alexa.Presentation.APL" not in system.get("device", {}).get("supportedInterfaces", {}):
             return silent(request["type"])
@@ -124,12 +141,29 @@ def settings_event(app, request, system, user_id, device_id, now, *, notice=""):
             elif command == "settings:device" and not values:
                 app.save_address(user_id, settings.device_address(system), now)
                 notice = "Alexa device address saved."
+            elif command == "settings:setup-start" and not values:
+                app.edit_setup(user_id, device_id, start=True)
+            elif command == "settings:setup-back" and not values:
+                app.edit_setup(user_id, device_id, back=True)
+            elif command == "settings:setup-cancel" and not values:
+                app.edit_setup(user_id, device_id, cancel=True)
+            elif command == "settings:setup-select" and len(values) == 2:
+                app.edit_setup(user_id, device_id, step=values[0], choice=values[1])
+            elif command == "settings:setup-device" and len(values) == 1:
+                app.save_setup(user_id, device_id, values[0], {}, now, alexa_address=settings.device_address(system))
+                notice = "Alexa device address saved."
+                app.publish(user_id, now)
+            elif command == "settings:setup-save" and len(values) == 1:
+                app.save_setup(user_id, device_id, values[0], request.get("components"), now)
+                manual = values[0] == us_setup.MANUAL_ID
+                notice = "Manual schedule saved." if manual else "Collection service saved."
+                app.publish(user_id, now, completion_device=device_id if manual else None)
             elif command == "settings:preferences" and len(values) == 3:
                 refresh_entitlement(app, system, user_id, now)
                 app.save_preferences(user_id, *values, now)
                 notice = "Reminder settings saved."
             elif command == "settings:clear" and not values:
-                app.clear_settings(user_id)
+                app.clear_settings(user_id, device_id, now)
                 notice = "Address, schedule and chore names cleared."
             elif command == "settings:done" and len(values) == 2:
                 app.complete_and_publish(user_id, device_id, values[0], now)
@@ -138,7 +172,7 @@ def settings_event(app, request, system, user_id, device_id, now, *, notice=""):
             address_issue = error.issue
         except ValueError as error:
             notice = str(error)
-        except (OSError, seattle.SeattleProviderError):
+        except (OSError, RuntimeError, ProviderConfigError):
             notice = "The collection schedule could not be loaded. Try again."
     else:
         return silent(request["type"])

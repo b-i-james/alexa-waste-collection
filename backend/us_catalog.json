@@ -18,7 +18,7 @@
           "hint": "Enter the address specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/abilene_tx_us.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/abilene_tx_us.md",
       "coverage_caveat": "Abilene, TX coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Chicago (Central Time choice; state spans two zones)"
     },
@@ -69,7 +69,7 @@
           "hint": "Enter the zone id specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/recyclecoach_com.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/recyclecoach_com.md",
       "coverage_caveat": "Albuquerque, New Mexico, USA coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "defaults": {
         "city": "Albuquerque",
@@ -94,7 +94,7 @@
           "hint": "Enter the address specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/alexandria_va_us.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/alexandria_va_us.md",
       "coverage_caveat": "Alexandria, VA coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York"
     },
@@ -115,7 +115,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recollect.md",
       "coverage_caveat": "Atlantic Waste Services, GA coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York"
     },
@@ -136,7 +136,7 @@
           "hint": "Enter the address specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/baltimore_county_md_us.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/baltimore_county_md_us.md",
       "coverage_caveat": "Baltimore County coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York"
     },
@@ -157,7 +157,7 @@
           "hint": "Enter the address specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/baton_rouge_la_us.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/baton_rouge_la_us.md",
       "coverage_caveat": "Baton Rouge, LA coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Chicago"
     },
@@ -208,7 +208,7 @@
           "hint": "Enter the zone id specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/recyclecoach_com.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/recyclecoach_com.md",
       "coverage_caveat": "Bloomington (IL) coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Chicago"
     },
@@ -229,7 +229,7 @@
           "hint": "Enter the address specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/charlestoncounty_org.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/charlestoncounty_org.md",
       "coverage_caveat": "Charleston County, SC coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York"
     },
@@ -250,7 +250,7 @@
           "hint": "Enter the address specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/charleston_sc_gov.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/charleston_sc_gov.md",
       "coverage_caveat": "Charleston, SC coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York"
     },
@@ -271,7 +271,7 @@
           "hint": "Enter the address specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/chesapeake_va_us.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/chesapeake_va_us.md",
       "coverage_caveat": "Chesapeake, VA coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York"
     },
@@ -292,7 +292,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recollect.md",
       "coverage_caveat": "City of Apopka, FL coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York (Eastern Time choice; state spans two zones)"
     },
@@ -313,7 +313,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recollect.md",
       "coverage_caveat": "City of Austin, TX coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Chicago (Central Time choice; state spans two zones)"
     },
@@ -334,7 +334,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recollect.md",
       "coverage_caveat": "City of Bloomington coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Indiana/Indianapolis (Eastern Time choice; state spans two zones)"
     },
@@ -355,7 +355,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recollect.md",
       "coverage_caveat": "City of Cambridge coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York"
     },
@@ -376,7 +376,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recyclebycity_com.md",
       "coverage_caveat": "City of Chicago, IL coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Chicago"
     },
@@ -397,7 +397,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recollect.md",
       "coverage_caveat": "City of Denver, CO coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Denver"
     },
@@ -418,7 +418,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recyclebycity_com.md",
       "coverage_caveat": "City of Flagstaff, AZ coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Phoenix"
     },
@@ -439,7 +439,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recollect.md",
       "coverage_caveat": "City of Gastonia, NC coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York"
     },
@@ -460,7 +460,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recollect.md",
       "coverage_caveat": "City of Georgetown, TX coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Chicago (Central Time choice; state spans two zones)"
     },
@@ -481,7 +481,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recollect.md",
       "coverage_caveat": "City of Houston, TX coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Chicago (Central Time choice; state spans two zones)"
     },
@@ -502,7 +502,7 @@
           "hint": "Enter the street address specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/lacity_gov.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/lacity_gov.md",
       "coverage_caveat": "City of Los Angeles, CA coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Los_Angeles"
     },
@@ -523,7 +523,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recollect.md",
       "coverage_caveat": "City of Lowell, MA coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York"
     },
@@ -544,7 +544,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recollect.md",
       "coverage_caveat": "City of McKinney, TX coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Chicago (Central Time choice; state spans two zones)"
     },
@@ -589,7 +589,7 @@
           "hint": "Enter the recycle reference date specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/okc_gov.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/okc_gov.md",
       "coverage_caveat": "City of Oklahoma City coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Chicago"
     },
@@ -610,7 +610,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recollect.md",
       "coverage_caveat": "City of Orlando, FL coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York (Eastern Time choice; state spans two zones)"
     },
@@ -631,7 +631,7 @@
           "hint": "Enter the address specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/phila_gov.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/phila_gov.md",
       "coverage_caveat": "City of Philadelphia, PA coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York"
     },
@@ -664,7 +664,7 @@
           "hint": "Enter the zipcode specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/pgh_st.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/pgh_st.md",
       "coverage_caveat": "City of Pittsburgh coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York"
     },
@@ -691,7 +691,7 @@
           "hint": "Enter the daystogenerate specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/plano_gov.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/plano_gov.md",
       "coverage_caveat": "City of Plano coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Chicago (Central Time choice; state spans two zones)"
     },
@@ -712,7 +712,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recollect.md",
       "coverage_caveat": "City of Raleigh, NC coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York"
     },
@@ -733,7 +733,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recollect.md",
       "coverage_caveat": "City of Roseville, CA coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Los_Angeles"
     },
@@ -754,7 +754,7 @@
           "hint": "Enter the address specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/sanantonio_gov.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/sanantonio_gov.md",
       "coverage_caveat": "City of San Antonio coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Chicago (Central Time choice; state spans two zones)"
     },
@@ -775,7 +775,7 @@
           "hint": "Enter the id specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/sandiego_gov.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/sandiego_gov.md",
       "coverage_caveat": "City of San Diego coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Los_Angeles"
     },
@@ -802,7 +802,7 @@
           "hint": "Enter the house number specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/stamford_ct_us.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/stamford_ct_us.md",
       "coverage_caveat": "City of Stamford, CT coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York"
     },
@@ -823,7 +823,7 @@
           "hint": "Enter the address specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/talgov_com.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/talgov_com.md",
       "coverage_caveat": "City of Tallahassee coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York (Eastern Time choice; state spans two zones)"
     },
@@ -844,7 +844,7 @@
           "hint": "Enter the address specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/communitywastedisposal_com.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/communitywastedisposal_com.md",
       "coverage_caveat": "Community Waste Disposal (CWD) coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Chicago (Central Time choice; state spans two zones)"
     },
@@ -865,7 +865,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recollect.md",
       "coverage_caveat": "Davenport, Iowa, USA coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Chicago"
     },
@@ -886,7 +886,7 @@
           "hint": "Enter the street address specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/fuquay_varina_nc_us.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/fuquay_varina_nc_us.md",
       "coverage_caveat": "Fuquay-Varina, North Carolina coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York"
     },
@@ -907,7 +907,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recollect.md",
       "coverage_caveat": "Hardin Sanitation, Idaho, USA coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Boise (Mountain Time choice; state spans two zones)"
     },
@@ -928,7 +928,7 @@
           "hint": "Enter the address specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/hoover_al_us.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/hoover_al_us.md",
       "coverage_caveat": "Hoover, AL coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Chicago"
     },
@@ -949,7 +949,7 @@
           "hint": "Enter the address specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/jacksonville_fl_us.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/jacksonville_fl_us.md",
       "coverage_caveat": "Jacksonville, FL coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York (Eastern Time choice; state spans two zones)"
     },
@@ -970,7 +970,7 @@
           "hint": "Enter the address specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/kansas_city_mo_us.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/kansas_city_mo_us.md",
       "coverage_caveat": "Kansas City, MO coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Chicago"
     },
@@ -1021,7 +1021,7 @@
           "hint": "Enter the zone id specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/recyclecoach_com.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/recyclecoach_com.md",
       "coverage_caveat": "Louisville, Kentucky, USA coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "defaults": {
         "city": "Louisville",
@@ -1046,7 +1046,7 @@
           "hint": "Enter the street address specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/marysville_wa_us.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/marysville_wa_us.md",
       "coverage_caveat": "Marysville, WA coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Los_Angeles"
     },
@@ -1067,7 +1067,7 @@
           "hint": "Enter the pickup day specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/millvalleyrefuse_com.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/millvalleyrefuse_com.md",
       "coverage_caveat": "Mill Valley Refuse Service coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Los_Angeles"
     },
@@ -1088,7 +1088,7 @@
           "hint": "Enter the apn specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/apps_ci_minneapolis_mn_us.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/apps_ci_minneapolis_mn_us.md",
       "coverage_caveat": "Minneapolis MN USA coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Chicago"
     },
@@ -1139,7 +1139,7 @@
           "hint": "Enter the zone id specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/recyclecoach_com.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/recyclecoach_com.md",
       "coverage_caveat": "New Rochelle (NY) coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York"
     },
@@ -1160,7 +1160,7 @@
           "hint": "Enter the address specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/nyc_gov.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/nyc_gov.md",
       "coverage_caveat": "New York City coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York"
     },
@@ -1211,7 +1211,7 @@
           "hint": "Enter the zone id specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/recyclecoach_com.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/recyclecoach_com.md",
       "coverage_caveat": "Newark, Delaware, USA coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "defaults": {
         "city": "Newark",
@@ -1236,7 +1236,7 @@
           "hint": "Enter the address specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/northville_township_mi_us.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/northville_township_mi_us.md",
       "coverage_caveat": "Northville Township, MI coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Detroit (Eastern Time choice; state spans two zones)"
     },
@@ -1287,7 +1287,7 @@
           "hint": "Enter the zone id specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/recyclecoach_com.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/recyclecoach_com.md",
       "coverage_caveat": "Olympia, Washington, USA coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "defaults": {
         "city": "Olympia",
@@ -1312,7 +1312,7 @@
           "hint": "Enter the parcel id specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ocarcims_ocfl_net.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/ocarcims_ocfl_net.md",
       "coverage_caveat": "Orange County, FL coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York (Eastern Time choice; state spans two zones)"
     },
@@ -1333,7 +1333,7 @@
           "hint": "Enter the street specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/palmcoast_fl_gov.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/palmcoast_fl_gov.md",
       "coverage_caveat": "Palm Coast, FL coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York (Eastern Time choice; state spans two zones)"
     },
@@ -1384,7 +1384,7 @@
           "hint": "Enter the zone id specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/recyclecoach_com.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/recyclecoach_com.md",
       "coverage_caveat": "Peoria (IL) coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Chicago"
     },
@@ -1435,7 +1435,7 @@
           "hint": "Enter the zone id specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/recyclecoach_com.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/recyclecoach_com.md",
       "coverage_caveat": "Plainville (CT) coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York"
     },
@@ -1456,7 +1456,7 @@
           "hint": "Enter the address specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/prince_georges_county_md_us.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/prince_georges_county_md_us.md",
       "coverage_caveat": "Prince George's County, MD coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York"
     },
@@ -1475,7 +1475,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recollect.md",
       "coverage_caveat": "ReCollect coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "Unknown; choose the local timezone for the service address."
     },
@@ -1496,7 +1496,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recollect.md",
       "coverage_caveat": "Recology San Francisco coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Los_Angeles"
     },
@@ -1515,7 +1515,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recyclebycity_com.md",
       "coverage_caveat": "Recycle By City coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "Unknown; choose the local timezone for the service address."
     },
@@ -1564,7 +1564,7 @@
           "hint": "Enter the zone id specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/recyclecoach_com.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/recyclecoach_com.md",
       "coverage_caveat": "Recycle Coach coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "Unknown; choose the local timezone for the service address."
     },
@@ -1585,7 +1585,7 @@
           "hint": "Enter the street address specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/red_bank_tn_us.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/red_bank_tn_us.md",
       "coverage_caveat": "Red Bank, Tennessee coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Chicago (Central Time choice; state spans two zones)"
     },
@@ -1610,7 +1610,7 @@
           "hint": "Enter the method specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/republicservices_com.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/republicservices_com.md",
       "coverage_caveat": "Republic Services coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "Unknown; choose the local timezone for the service address."
     },
@@ -1631,7 +1631,7 @@
           "hint": "Enter the address specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/rochester_ny_us.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/rochester_ny_us.md",
       "coverage_caveat": "Rochester, NY coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York"
     },
@@ -1652,7 +1652,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recollect.md",
       "coverage_caveat": "Rogue Disposal & Recycling (Medford, OR) coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Los_Angeles (Pacific Time choice; state spans two zones)"
     },
@@ -1673,7 +1673,7 @@
           "hint": "Enter the neighborhood specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/roundrocktexas_gov.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/roundrocktexas_gov.md",
       "coverage_caveat": "Round Rock Texas coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Chicago (Central Time choice; state spans two zones)"
     },
@@ -1694,7 +1694,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recollect.md",
       "coverage_caveat": "Sacramento County, CA coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Los_Angeles"
     },
@@ -1721,7 +1721,7 @@
           "hint": "Enter the prem code specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/seattle_gov.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/seattle_gov.md",
       "coverage_caveat": "Seattle Public Utilities coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Los_Angeles"
     },
@@ -1772,7 +1772,7 @@
           "hint": "Enter the zone id specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/recyclecoach_com.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/recyclecoach_com.md",
       "coverage_caveat": "Tacoma, Washington, USA coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "defaults": {
         "city": "Tacoma",
@@ -1827,7 +1827,7 @@
           "hint": "Enter the zone id specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/recyclecoach_com.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/recyclecoach_com.md",
       "coverage_caveat": "Tucson, Arizona, USA coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "defaults": {
         "city": "Tucson",
@@ -1852,7 +1852,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recollect.md",
       "coverage_caveat": "University Park, TX coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/Chicago (Central Time choice; state spans two zones)"
     },
@@ -1866,7 +1866,7 @@
         "OH"
       ],
       "fields": [],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/sunbury_ohio_org.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/sunbury_ohio_org.md",
       "coverage_caveat": "Village of Sunbury, Ohio coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "America/New_York"
     },
@@ -1891,7 +1891,7 @@
           "hint": "Enter the address specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/vogeldisposal_com.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/vogeldisposal_com.md",
       "coverage_caveat": "Vogel Disposal Service coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "Unknown; choose the local timezone for the service address."
     },
@@ -1910,7 +1910,7 @@
           "hint": "Use the provider's calendar URL; do not use a private sample address."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/ics.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/ics/recollect.md",
       "coverage_caveat": "Waste Connections coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "Unknown; choose the local timezone for the service address."
     },
@@ -1953,7 +1953,7 @@
           "hint": "Enter the country specified by the provider documentation."
         }
       ],
-      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/master/doc/source/wm_com.md",
+      "source_docs": "https://github.com/mampfes/hacs_waste_collection_schedule/blob/b42b294b254121b607909b71d505667a907e2c57/doc/source/wm_com.md",
       "coverage_caveat": "Waste Management (WM) coverage is limited to its listed or provider-selected service area; verify the service address is eligible.",
       "timezone": "Unknown; choose the local timezone for the service address."
     }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the US provider inventory from a pinned upstream checkout.
 
-This intentionally reads source metadata and README only; it never imports provider code.
+Read source metadata, README links, and constructor signatures without importing provider code.
 """
 from __future__ import annotations
 
@@ -71,15 +71,14 @@ def slug(s: str) -> str:
 def build(upstream: Path) -> dict:
     base = upstream / "custom_components/waste_collection_schedule"
     sources = json.loads((base / "sources.json").read_text())
-    metadata = json.loads((base / "source_metadata.json").read_text())
     rev = "b42b294b254121b607909b71d505667a907e2c57"
     readme = (upstream / "README.md").read_text()
     sec = readme.split("<summary>United States of America</summary>", 1)[1].split("</details>", 1)[0]
-    readme_names = re.findall(r"^- \[([^]]+)\]", sec, re.M)
+    readme_links = dict(re.findall(r"^- \[([^]]+)\]\((/doc/[^)]+)\)", sec, re.M))
     rows = sources["United States of America"]
-    if len(rows) != 73 or len(readme_names) != len(rows):
-        raise ValueError(f"Expected 73 USA rows in both sources.json and README, got {len(rows)} and {len(readme_names)}")
-    if set(readme_names) != {r["title"] for r in rows}:
+    if len(rows) != 73 or len(readme_links) != len(rows):
+        raise ValueError(f"Expected 73 USA rows in both sources.json and README, got {len(rows)} and {len(readme_links)}")
+    if set(readme_links) != {r["title"] for r in rows}:
         raise ValueError("README titles and sources.json titles differ")
     providers = []
     used = set()
@@ -91,7 +90,7 @@ def build(upstream: Path) -> dict:
         rs = regions(title, module)
         direct = module != "ics"
         kind = "direct" if direct else ("ics_shared_adapter" if sid in {"ics_recollect", "ics_recyclebycity_com"} else "ics_only")
-        doc = metadata.get(module, {}).get("docs_url")
+        doc = f"https://github.com/mampfes/hacs_waste_collection_schedule/blob/{rev}{readme_links[title]}"
         fields = []
         if kind == "direct":
             # Source constructor signature is the adapter's machine-readable public input contract.

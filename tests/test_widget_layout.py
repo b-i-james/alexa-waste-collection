@@ -86,7 +86,7 @@ class WidgetLayoutTests(unittest.TestCase):
     def test_manifest_and_widget_use_garbage_day_branding(self):
         manifest = json.loads((PACKAGE / "manifest.json").read_text())
         self.assertEqual(manifest["manifest"]["id"], "waste-reminder")
-        self.assertEqual(manifest["manifest"]["version"], "1.7.2")
+        self.assertEqual(manifest["manifest"]["version"], "1.8.0")
         metadata = manifest["publishingInformation"]["locales"]["en-US"][0]["metadata"]
         self.assertEqual(metadata["name"], "Garbage Day")
         brand = self.header["items"][0]

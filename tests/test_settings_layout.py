@@ -49,7 +49,7 @@ class SettingsLayoutTests(unittest.TestCase):
             'type': 'SetValue',
             'componentId': 'settingsForm',
             'property': 'PendingSettingsAction',
-            'value': '${eventArguments[0]}',
+            'value': '${ActionKey}',
         })
         self.assertEqual(action['disabled'], "${PendingSettingsAction != ''}")
         self.assertIn('pendingLabel', action['item']['item']['text'])
@@ -117,7 +117,7 @@ class SettingsLayoutTests(unittest.TestCase):
         self.assertEqual(self.document['version'], '1.9')
 
     def test_country_first_setup_renders_provider_driven_options(self):
-        options = next(node for node in self.setup['items'] if node.get('type') == 'Sequence' and node.get('when') == "${settings.setupStep != 'details'}")
+        options = next(node for node in self.setup['items'] if node.get('data') == '${settings.setupOptions || []}')
         self.assertEqual(options['data'], '${settings.setupOptions || []}')
         option = options['items'][0]
         self.assertEqual(option['label'], '${data.label}')
@@ -129,16 +129,17 @@ class SettingsLayoutTests(unittest.TestCase):
         self.assertTrue(any("Choose your collection provider" in text for text in headings))
 
     def test_setup_details_collect_bounded_dynamic_fields_and_send_back(self):
-        fields = next(node for node in self.setup['items'] if node.get('type') == 'Sequence' and node.get('when') == '${settings.setupStep == \'details\' && !environment.disallowEditText}')
+        fields = next(node for node in self.setup['items'] if node.get('data') == '${settings.setupFields || []}')
         field = fields['items'][0]
         self.assertEqual(fields['data'], '${settings.setupFields || []}')
-        self.assertEqual(field['label'], '${data.label}')
+        self.assertEqual(field['label'], "${data.required ? data.label + ' (required)' : data.label}")
         self.assertEqual(field['hint'], "${data.hint || ''}")
         self.assertEqual(field['field'], "${'SetupField' + index}")
         self.assertEqual(field['id'], "${'setupField' + index}")
-        save = next(node for node in self.setup['items'] if node.get('label') == 'Check collection service')
+        save = next(node for node in self.setup['items'] if 'Check collection service' in node.get('label', ''))
         self.assertEqual(save['eventArguments'], "${['settings:setup-save', settings.setupProvider]}")
         self.assertEqual(save['components'], [f'setupField{i}' for i in range(12)])
+        self.assertIn('Save manual schedule', save['label'])
         back = next(node for node in self.setup['items'] if node.get('label') == 'Back')
         self.assertEqual(back['eventArguments'], ['settings:setup-back'])
         self.assertEqual(back['when'], "${settings.setupStep != 'country'}")
@@ -148,7 +149,7 @@ class SettingsLayoutTests(unittest.TestCase):
         self.assertEqual(action['onPress'][-1], {'type': 'SendEvent', 'arguments': '${eventArguments}', 'components': '${components}'})
 
     def test_configured_settings_can_start_provider_setup_and_hide_seattle_actions(self):
-        start = next(node for node in self.address['items'] if node.get('label') == 'Set up or change collection provider')
+        start = next(node for node in self.address['items'] if node.get('label') == 'Set up or change collection schedule')
         self.assertEqual(start['eventArguments'], ['settings:setup-start'])
         seattle_actions = [node for node in self.address['items'] if node.get('label') in {'Use Alexa device address', 'Look up typed address'}]
         self.assertEqual(len(seattle_actions), 2)

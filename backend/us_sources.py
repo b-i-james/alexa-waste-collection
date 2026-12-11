@@ -6,6 +6,7 @@ is not evidence that a source's network behavior has been reviewed.
 from __future__ import annotations
 
 import json
+from importlib.util import find_spec
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -14,6 +15,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zoneinfo import ZoneInfo
 
 from backend.seattle import Pickup
+from backend import us_municipal
 
 
 class SourceError(RuntimeError):
@@ -41,7 +43,11 @@ class _NoRedirect(HTTPRedirectHandler):
 
 
 def supported(provider: str) -> bool:
-    return provider in {"nyc_gov", "pgh_st"}
+    return (
+        provider in {"nyc_gov", "pgh_st"}
+        or us_municipal.supported(provider)
+        or (provider == "ics_recollect" and find_spec("icalendar") is not None)
+    )
 
 
 def _json_response(url: str):
@@ -96,6 +102,12 @@ def get_collections(provider: str, values: dict, timezone: str) -> Schedule:
     try:
         if not supported(provider) or not isinstance(values, dict):
             raise ValueError("unsupported source or parameters")
+        if provider == "ics_recollect":
+            from backend import recollect
+
+            return recollect.get_collections(values, timezone)
+        if us_municipal.supported(provider):
+            return us_municipal.get_collections(provider, values, timezone)
         if provider == "pgh_st":
             ZoneInfo(timezone)
             return _pittsburgh(values)

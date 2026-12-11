@@ -3,6 +3,7 @@
 from calendar import monthrange
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 import re
 
 from backend.seattle import Pickup
@@ -34,16 +35,16 @@ def normalize(values: dict, today: date) -> dict:
     """Validate the three independent streams and return serializable rules."""
     _today(today)
     if not isinstance(values, dict) or not values or set(values) - set(STREAMS):
-        raise ValueError("choose at least one supported stream")
+        raise ValueError("Enter a first pickup date for at least one collection type.")
     result = {}
     for stream, rule in values.items():
         if not isinstance(rule, dict) or set(rule) - {"first_date", "interval_weeks"} or "first_date" not in rule:
             raise ValueError("invalid stream rule")
         first = _date(rule["first_date"])
         interval = rule.get("interval_weeks", 1)
-        if type(interval) is not int or interval not in (1, 2):
+        if not isinstance(interval, (int, Decimal)) or isinstance(interval, bool) or interval not in (1, 2):
             raise ValueError("interval_weeks must be 1 or 2")
-        result[stream] = {"first_date": first.isoformat(), "interval_weeks": interval}
+        result[stream] = {"first_date": first.isoformat(), "interval_weeks": int(interval)}
     return result
 
 

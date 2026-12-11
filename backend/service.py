@@ -7,7 +7,8 @@ import logging
 from time import sleep
 from zoneinfo import ZoneInfo
 
-from backend import reminders, rotation, seattle, widget_test
+from backend import manual_schedule, reminders, rotation, seattle, us_setup, widget_test
+from backend.provider_privacy import ProviderConfigError
 
 ZONE = ZoneInfo("America/Los_Angeles")
 LOGGER = logging.getLogger(__name__)
@@ -24,8 +25,29 @@ def paid(record, now, self_hosted=False):
     )
 
 
+def collection_timezone(profile):
+    return ZoneInfo(profile["timezone"]) if profile.get("timezone") else ZONE
+
+
+def manual_device(record, device_id, now, self_hosted):
+    schedules = record.get("manualByDevice", {})
+    shared = record.get("sharedManualDevice")
+    return shared if paid(record, now, self_hosted) and shared in schedules else device_id
+
+
+def profile_for_device(record, device_id, now, self_hosted):
+    profile = record.get("profile", {})
+    manual = record.get("manualByDevice", {}).get(manual_device(record, device_id, now, self_hosted))
+    if not manual:
+        return profile
+    zone = collection_timezone(manual)
+    schedule = manual_schedule.get_collections(manual["rules"], now.astimezone(zone).date())
+    kept = {key: profile[key] for key in ("alertTime", "daysBefore", "choreNames", "choreAnchor") if key in profile}
+    return kept | {"manual": True, "timezone": zone.key} | calendar_fields(schedule, now, timezone=zone)
+
+
 def next_pickup(profile, now):
-    local = now.astimezone(ZONE)
+    local = now.astimezone(collection_timezone(profile))
     today = local.date()
     earliest = today + timedelta(days=int(local.time() >= time(9)))
     for row in sorted(profile.get("pickups", []), key=lambda item: item["date"]):
@@ -42,13 +64,13 @@ def next_pickup(profile, now):
 
 
 def widget_state(record, device_id, now, *, self_hosted=False):
-    profile = record.get("profile", {})
+    profile = profile_for_device(record, device_id, now, self_hosted)
     pickup = next_pickup(profile, now)
     premium = paid(record, now, self_hosted)
     completion_key = "household" if premium else device_id
     completed = record.get("completedBy", {}).get(completion_key)
     state = reminders.format_widget_state(
-        pickup, now=now, timezone=ZONE, tier="paid" if premium else "free",
+        pickup, now=now, timezone=collection_timezone(profile), tier="paid" if premium else "free",
         custom_time=profile.get("alertTime", "09:00"),
         days_before=int(profile.get("daysBefore", 1)),
         completed_pickup_id=completed,
@@ -58,7 +80,7 @@ def widget_state(record, device_id, now, *, self_hosted=False):
         ) for row in profile.get("pickups", [])],
         material_names=profile.get("materialNames"),
     )
-    state["addressConfigured"] = bool(profile.get("premCode"))
+    state["addressConfigured"] = bool(profile.get("premCode") or profile.get("providerConfig") or profile.get("manual"))
     if pickup and pickup.garbage and premium and profile.get("choreNames"):
         name = rotation.assignee(
             pickup.actual_date, date.fromisoformat(profile["choreAnchor"]),
@@ -69,7 +91,7 @@ def widget_state(record, device_id, now, *, self_hosted=False):
     return state
 
 
-def calendar_fields(schedule, now, previous_rows=()):
+def calendar_fields(schedule, now, previous_rows=(), *, timezone=ZONE):
     rows_by_date = {}
     for pickup in schedule.pickups:
         row = {"date": pickup.date.isoformat(), "garbage": bool(pickup.garbage),
@@ -79,7 +101,7 @@ def calendar_fields(schedule, now, previous_rows=()):
             if pickup.holiday_name:
                 row["holidayName"] = pickup.holiday_name
         rows_by_date[row["date"]] = row
-    local = now.astimezone(ZONE)
+    local = now.astimezone(timezone)
     today = local.date()
     upcoming_from = today + timedelta(days=int(local.time() >= time(9)))
     earliest_history = today - timedelta(days=35)
@@ -93,10 +115,11 @@ def calendar_fields(schedule, now, previous_rows=()):
             })
     rows = sorted(rows_by_date.values(), key=lambda row: row["date"])
     result = {
-        "premCode": schedule.prem_code,
         "pickups": rows,
         "calendarCheckedAt": now.isoformat(),
     }
+    if getattr(schedule, "prem_code", None):
+        result["premCode"] = schedule.prem_code
     material_names = reminders.sanitize_material_names(
         getattr(schedule, "material_names", None)
     )
@@ -109,12 +132,13 @@ class WasteService:
     timezone = ZONE
 
     def __init__(self, store, send_state, *, self_hosted=False, lookup=seattle.get_collections,
-                 widget_tests=False):
+                 widget_tests=False, provider_cipher=None):
         self.store = store
         self.send_state = send_state
         self.self_hosted = self_hosted
         self.lookup = lookup
         self.widget_tests = widget_tests
+        self.provider_cipher = provider_cipher
 
     def change(self, user_id, transform):
         for _ in range(3):
@@ -134,7 +158,7 @@ class WasteService:
             else:
                 devices.discard(device_id)
             result = current | {"devices": sorted(devices)}
-            for field in ("delivered", "completedBy"):
+            for field in ("delivered", "completedBy", "setupByDevice"):
                 if not installed and device_id in current.get(field, {}):
                     result[field] = {key: value for key, value in current[field].items() if key != device_id}
             return result
@@ -189,14 +213,115 @@ class WasteService:
         if not isinstance(address, str) or not 5 <= len(address.strip()) <= 160:
             raise ValueError("Enter a Seattle street address.")
         schedule = self.lookup(address=address.strip())
+        self.save_schedule(user_id, schedule, now)
+
+    def provider_available(self, provider):
+        if provider["module"] in {"seattle_gov", "manual"}:
+            return True
+        if not self.provider_cipher or len(us_setup.fields(provider)) > 12:
+            return False
+        from backend import us_sources
+
+        return us_sources.supported(us_setup.source_key(provider))
+
+    def edit_setup(self, user_id, device_id, *, step=None, choice=None, start=False, back=False, cancel=False):
+        def update(record):
+            drafts = record.get("setupByDevice", {})
+            if cancel:
+                return record | {"setupByDevice": {key: value for key, value in drafts.items() if key != device_id}}
+            current = drafts.get(device_id, {})
+            if start:
+                draft = {}
+            elif back:
+                draft = current.copy()
+                draft.pop({"region": "country", "provider": "region", "details": "provider"}.get(
+                    us_setup.current_step(current), "country",
+                ), None)
+            else:
+                draft = us_setup.select(current, step, choice, self.provider_available)
+            return record | {"setupByDevice": drafts | {device_id: draft}}
+
+        self.change(user_id, update)
+
+    def save_setup(self, user_id, device_id, provider_id, components, now, *, alexa_address=None):
+        record = self.store.get(user_id)
+        current = record.get("setupByDevice", {}).get(device_id, {})
+        provider = us_setup.provider_by_id(provider_id)
+        if provider is None or current.get("provider") != provider_id or not self.provider_available(provider):
+            raise ValueError("This setup screen changed. Choose your provider again.")
+        config = {}
+        if provider_id == us_setup.MANUAL_ID:
+            values = us_setup.read_inputs(provider, components)
+            timezone = us_setup.timezone(provider, values)
+            self.save_manual_setup(user_id, device_id, us_setup.manual_rules(values), timezone, now)
+            return
+        if provider["module"] == "seattle_gov":
+            values = us_setup.read_inputs(provider, components) if alexa_address is None else {"address": alexa_address}
+            schedule = self.lookup(address=values["address"])
+        else:
+            from backend import us_sources
+
+            if alexa_address is not None:
+                raise ValueError("Enter the fields required by this provider.")
+            values = us_setup.read_inputs(provider, components)
+            timezone = us_setup.timezone(provider, values)
+            schedule = us_sources.get_collections(us_setup.source_key(provider), provider.get("defaults", {}) | values, timezone)
+            config = {
+                "providerId": provider_id, "timezone": timezone,
+                "providerConfig": self.provider_cipher.encrypt(user_id, provider_id, values),
+            }
+        self.save_schedule(user_id, schedule, now, config=config, setup=(device_id, provider_id))
+
+    def save_manual_setup(self, user_id, device_id, values, timezone, now):
+        local = now.astimezone(ZoneInfo(timezone)).date()
+        rules = manual_schedule.normalize(values, local)
+        if not any(pickup.date >= local for pickup in manual_schedule.get_collections(rules, local).pickups):
+            raise ValueError("Enter at least one pickup starting within the next six months.")
+
+        def update(current):
+            drafts = current.get("setupByDevice", {})
+            if drafts.get(device_id, {}).get("provider") != us_setup.MANUAL_ID:
+                raise ValueError("This setup screen changed. Choose your provider again.")
+            schedules = current.get("manualByDevice", {}) | {device_id: {"rules": rules, "timezone": timezone}}
+            complete = current.get("completedBy", {})
+            reset = {device_id, "household"} if paid(current, now, self.self_hosted) else {device_id}
+            return current | {
+                "manualByDevice": schedules, "sharedManualDevice": device_id,
+                "setupByDevice": {key: value for key, value in drafts.items() if key != device_id},
+                "completedBy": {key: value for key, value in complete.items() if key not in reset},
+            }
+
+        self.change(user_id, update)
+
+    def save_schedule(self, user_id, schedule, now, *, config=None, setup=None):
         if not schedule.pickups:
             raise ValueError("No collection schedule was found.")
+        config = config or {}
+
         def update(current):
             profile = current.get("profile", {})
-            changed_address = profile.get("premCode") != schedule.prem_code
-            merged_calendar = calendar_fields(schedule, now, () if changed_address else profile.get("pickups", []))
+            drafts = current.get("setupByDevice", {})
+            if setup and drafts.get(setup[0], {}).get("provider") != setup[1]:
+                raise ValueError("This setup screen changed. Choose your provider again.")
+            changed_address = bool(config or profile.get("providerConfig")) or (
+                profile.get("premCode") != getattr(schedule, "prem_code", None)
+            )
+            merged_calendar = calendar_fields(
+                schedule, now, () if changed_address else profile.get("pickups", []),
+                timezone=collection_timezone(config),
+            )
+            if config:
+                merged_calendar.pop("premCode", None)
+            kept = {key: value for key, value in profile.items()
+                    if key not in {"premCode", "materialNames", "providerId", "providerConfig", "timezone"}}
             reset = {"completedBy": {}, "delivered": {}} if changed_address else {}
-            return current | {"profile": profile | {"materialNames": {}} | merged_calendar} | reset
+            if setup:
+                reset["setupByDevice"] = {key: value for key, value in drafts.items() if key != setup[0]}
+                reset["manualByDevice"] = {key: value for key, value in current.get("manualByDevice", {}).items()
+                                           if key != setup[0]}
+                if paid(current, now, self.self_hosted) or current.get("sharedManualDevice") == setup[0]:
+                    reset["sharedManualDevice"] = ""
+            return current | {"profile": kept | config | merged_calendar} | reset
 
         self.change(user_id, update)
 
@@ -219,7 +344,7 @@ class WasteService:
             anchor = profile.get("choreAnchor")
             if not anchor or names != profile.get("choreNames"):
                 upcoming = next_pickup(profile, now)
-                start = now.astimezone(ZONE).date()
+                start = now.astimezone(collection_timezone(profile)).date()
                 if upcoming:
                     start = upcoming.actual_date - timedelta(days=upcoming.holiday_shift_days or 0)
                 anchor = start.isoformat()
@@ -230,30 +355,50 @@ class WasteService:
 
         self.change(user_id, update)
 
-    def clear_settings(self, user_id):
+    def clear_settings(self, user_id, device_id=None, now=None):
         def update(current):
+            manual = current.get("manualByDevice", {})
+            local_only = device_id is not None and now is not None and not paid(current, now, self.self_hosted)
+            if local_only and device_id in manual:
+                complete = current.get("completedBy", {})
+                shared = current.get("sharedManualDevice")
+                drafts = current.get("setupByDevice", {})
+                return current | {
+                    "manualByDevice": {key: value for key, value in manual.items() if key != device_id},
+                    "completedBy": {key: value for key, value in complete.items() if key != device_id},
+                    "setupByDevice": {key: value for key, value in drafts.items() if key != device_id},
+                    "sharedManualDevice": "" if shared == device_id else shared or "",
+                }
             keep = ("userId", "revision", "devices", "paidUntil")
+            if local_only:
+                keep += ("manualByDevice", "sharedManualDevice")
             return {key: current[key] for key in keep if key in current}
 
         self.change(user_id, update)
 
     def settings(self, user_id, device_id, now, notice=""):
         record = self.store.get(user_id)
-        profile = record.get("profile", {})
+        profile = profile_for_device(record, device_id, now, self.self_hosted)
         premium = paid(record, now, self.self_hosted)
         fields = {
             "premium": premium, "notice": notice,
             "alertTime": profile.get("alertTime", "09:00"),
             "daysBefore": str(profile.get("daysBefore", 1)),
             "roster": ", ".join(profile.get("choreNames", [])) if premium else "",
+            "useSeattleAddress": not (profile.get("providerId") or profile.get("manual")),
         }
-        return fields | widget_state(record, device_id, now, self_hosted=self.self_hosted)
+        state = widget_state(record, device_id, now, self_hosted=self.self_hosted)
+        drafts = record.get("setupByDevice", {})
+        if not state["addressConfigured"] or device_id in drafts:
+            fields.update(us_setup.view(drafts.get(device_id, {}), self.provider_available))
+        return fields | state
 
     def pickup_routine(self, user_id, device_id, now):
         """Return pickup-day routine speech only during today's active window."""
         record = self.store.get(user_id)
         state = widget_state(record, device_id, now, self_hosted=self.self_hosted)
-        today = now.astimezone(ZONE).date().isoformat()
+        profile = profile_for_device(record, device_id, now, self.self_hosted)
+        today = now.astimezone(collection_timezone(profile)).date().isoformat()
         if (state.get("status") != "active" or state.get("pickupId") != today
                 or not state.get("garbage", True)):
             return None
@@ -267,22 +412,40 @@ class WasteService:
             profile = current.get("profile", {})
             if not current.get("devices"):
                 continue
-            if not profile.get("premCode"):
+            if not (profile.get("premCode") or profile.get("providerConfig")):
                 self.publish(current["userId"], now)
                 continue
             last_check = datetime.fromisoformat(profile["calendarCheckedAt"])
             if now - last_check >= timedelta(hours=6):
                 try:
-                    refreshed = calendar_fields(
-                        self.lookup(prem_code=profile["premCode"]), now, profile.get("pickups", []),
-                    )
-                except seattle.SeattleProviderError:
-                    LOGGER.warning("Seattle schedule refresh failed.")
+                    refreshed = self.refresh_calendar(current["userId"], profile, now)
+                except (ProviderConfigError, ValueError, RuntimeError):
+                    LOGGER.warning("Collection provider refresh failed.")
                 else:
                     updated = current | {"profile": profile | {"materialNames": {}} | refreshed}
                     if not self.store.put(current, updated):
                         continue
             self.publish(current["userId"], now)
+
+    def refresh_calendar(self, user_id, profile, now):
+        if profile.get("providerConfig"):
+            from backend import us_sources
+
+            provider_id = profile["providerId"]
+            provider = us_setup.catalog().get(provider_id)
+            if not provider or not self.provider_available(provider):
+                raise ValueError("Collection provider is unavailable.")
+            values = self.provider_cipher.decrypt(user_id, provider_id, profile["providerConfig"])
+            schedule = us_sources.get_collections(us_setup.source_key(provider), provider.get("defaults", {}) | values,
+                                                  profile["timezone"])
+        else:
+            schedule = self.lookup(prem_code=profile["premCode"])
+        if not schedule.pickups:
+            raise ValueError("Empty collection schedule.")
+        result = calendar_fields(schedule, now, profile.get("pickups", []), timezone=collection_timezone(profile))
+        if profile.get("providerConfig"):
+            result.pop("premCode", None)
+        return result
 
     def publish(self, user_id, now, *, completion_device=None, only_device=None):
         lease = self.store.try_acquire_delivery(user_id)
