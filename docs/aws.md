@@ -72,3 +72,9 @@ If delegated instead of using an administrator, the bootstrap principal needs pe
    ```
 
 4. Set the GitHub environment variable `AWS_DEPLOY_ROLE_ARN` to the deployment role ARN. Run **Deploy proof-of-concept Lambda** from `main` after CI is green. The workflow submits a code update. Verify **Last update status** in the Lambda console before testing end to end. [GitHub AWS OIDC guide](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)
+
+## Encrypted provider configuration
+
+The state stack can optionally create a dedicated customer-managed KMS key and grant an existing Lambda execution role `kms:Encrypt` and `kms:Decrypt` on that key. Set `ProviderConfigRoleName` to the role's name when updating the stack; its default empty value leaves existing deployments unchanged. The conditional `ProviderConfigKeyArn` output supplies the key ARN for application configuration. The stack update principal needs permission to create the key and attach the inline role policy. The key is retained on stack deletion or replacement: preserve it while ciphertext exists, and plan key retirement separately.
+
+Application wiring must instantiate `ProviderConfigCipher` with a KMS client and that ARN, encrypt provider lookup fields before storing them, and decrypt only when needed. Use the same stable household ID and non-sensitive provider ID on both calls. The KMS encryption context includes a SHA-256 hash of the household ID and the provider ID; KMS records encryption context in CloudTrail, so do not put addresses, credentials, or other sensitive values in either ID. KMS direct encryption accepts at most 4,096 bytes of serialized configuration. Existing plaintext profiles require an explicit migration before this protects them. KMS customer-managed keys and API calls incur charges; check current regional AWS KMS pricing before enabling this option.

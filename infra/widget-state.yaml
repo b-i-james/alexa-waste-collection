@@ -7,6 +7,10 @@ Parameters:
   SchedulerRoleArn:
     Type: String
     Description: ARN of the dedicated Scheduler role allowed to invoke this Lambda.
+  ProviderConfigRoleName:
+    Type: String
+    Default: ''
+    Description: Optional existing Lambda execution role name for encrypted provider configuration.
   EnableRefresh:
     Type: String
     AllowedValues: ['true', 'false']
@@ -14,7 +18,40 @@ Parameters:
     Description: Enable only after WASTE_TABLE_NAME and the new widget are set up.
 Conditions:
   RefreshEnabled: !Equals [!Ref EnableRefresh, 'true']
+  ProviderConfigEnabled: !Not [!Equals [!Ref ProviderConfigRoleName, '']]
 Resources:
+  ProviderConfigKey:
+    Type: AWS::KMS::Key
+    Condition: ProviderConfigEnabled
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: Encrypt provider lookup configuration for household profiles
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: EnableAccountIAMPolicies
+            Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:root'
+            Action: 'kms:*'
+            Resource: '*'
+  ProviderConfigKeyAccess:
+    Type: AWS::IAM::Policy
+    Condition: ProviderConfigEnabled
+    Properties:
+      PolicyName: !Sub '${AWS::StackName}-provider-config-key'
+      Roles: [!Ref ProviderConfigRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: ['kms:Encrypt', 'kms:Decrypt']
+            Resource: !GetAtt ProviderConfigKey.Arn
+            Condition:
+              StringEquals:
+                'kms:EncryptionContext:application': alexa-waste-collection
   Profiles:
     Type: AWS::DynamoDB::Table
     DeletionPolicy: Retain
@@ -51,6 +88,9 @@ Resources:
           MaximumRetryAttempts: 0
           MaximumEventAgeInSeconds: 60
 Outputs:
+  ProviderConfigKeyArn:
+    Condition: ProviderConfigEnabled
+    Value: !GetAtt ProviderConfigKey.Arn
   TableName:
     Value: !Ref Profiles
   ScheduleGroupName:
