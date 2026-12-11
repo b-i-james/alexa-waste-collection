@@ -51,6 +51,12 @@ To test the development skill directly, say “Alexa, ask Waste Collection to ru
 
 ### Device acceptance
 
+#### Synthetic development widget check
+
+On the development Lambda, set `WASTE_WIDGET_TEST_ENABLED=true` and grant the operator `lambda:InvokeFunction` on that function only. Keep the flag unset for production. The CLI invokes the development function in `us-east-1` with the `Trashy` profile by default.
+
+Use `python3 scripts/widget_test.py pair` to open a five-minute pairing window. Tap the existing widget cog once on the chosen Show and check pairing with `python3 scripts/widget_test.py status`. After pairing, `fire` sends a silent visual test to that Show. **Mark done**, `cancel`, or a 30-minute expiry restores the regular schedule. The test has separate state from the collection calendar and completion history. If `fire` reports `deliveryConfirmed: false`, Alexa has yet to confirm delivery and the normal scheduler can retry it.
+
 - For a development upgrade, rebuild the skill after changing the widget. On each test Show, long-press each previous Waste Collection tile and choose **Remove Widget**, or long-press its shortcut and choose **Remove**. In the authoring tool, send **Install** once per cleared Show. Each send simulates a new install, so repeated sends can leave duplicates. The current widget uses the `WastePickup` Data Store namespace and the prototype uses `WasteReminder`. [Amazon widget build and install instructions](https://developer.amazon.com/en-US/blogs/alexa/alexa-skills-kit/2023/10/alexa-apl-widgets-october-2023) · [Remove or arrange widgets](https://digprjsurvey.amazon.com/csad/help/node/G8532YE3HM6Q37SW)
 - Confirm idle text, an actual shifted-week sample, active styling, and completed text on the smallest Echo Show in use and at least one large device.
 - Verify **Mark done** shows **Done** as soon as Alexa accepts the update. The backend pushes the saved completion in the tap request and the scheduled refresh retries failed deliveries. In free mode, verify the second device still shows the active tile. In paid or self-hosted mode, verify the second device shows **Done** without waiting for the next refresh. Check that an event for an earlier pickup cannot complete a later pickup.

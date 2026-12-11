@@ -7,7 +7,7 @@ import os
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from backend import seattle, settings
+from backend import seattle, settings, widget_test
 from backend.service import WasteService
 from backend.store import DynamoStore
 
@@ -80,7 +80,11 @@ def service():
     import boto3
 
     table = boto3.resource("dynamodb").Table(os.environ["WASTE_TABLE_NAME"])
-    return WasteService(DynamoStore(table), send_devices, self_hosted=os.getenv("WASTE_SELF_HOSTED") == "true")
+    return WasteService(
+        DynamoStore(table), send_devices,
+        self_hosted=os.getenv("WASTE_SELF_HOSTED") == "true",
+        widget_tests=os.getenv("WASTE_WIDGET_TEST_ENABLED") == "true",
+    )
 
 
 def silent(request_type):
@@ -99,8 +103,7 @@ def refresh_entitlement(app, system, user_id, now):
             LOGGER.warning("Could not refresh Alexa subscription status.")
 
 
-def settings_event(app, request, system, user_id, device_id, now):
-    notice = ""
+def settings_event(app, request, system, user_id, device_id, now, *, notice=""):
     address_issue = ""
     alert_only = False
     if request["type"] in {"LaunchRequest", "IntentRequest"}:
@@ -146,6 +149,13 @@ def settings_event(app, request, system, user_id, device_id, now):
 
 def lambda_handler(event, _context):
     has_store = bool(os.getenv("WASTE_TABLE_NAME"))
+    if event.get("action") == "widget-test":
+        verb = event.get("command")
+        if event.keys() != {"action", "command"} or verb not in ("pair", "status", "fire", "cancel"):
+            return {"status": "invalid"}
+        if not has_store or os.getenv("WASTE_WIDGET_TEST_ENABLED") != "true":
+            return {"status": "disabled"}
+        return widget_test.command(service(), verb, datetime.now(timezone.utc))
     if event == {"action": TICK_EVENT} and has_store:
         service().tick(datetime.now(timezone.utc))
         return {"status": "completed"}
@@ -202,7 +212,9 @@ def lambda_handler(event, _context):
         # Reuse LaunchRequest's silent settings path, including its capability
         # and entitlement checks. This event only opens the screen; it does not
         # read the device address or change settings.
-        return settings_event(app, {"type": "LaunchRequest"}, system, user_id, device_id, now)
+        paired = widget_test.pair_from_settings(app, user_id, device_id, now)
+        notice = "This Show is paired for test reminders." if paired else ""
+        return settings_event(app, {"type": "LaunchRequest"}, system, user_id, device_id, now, notice=notice)
     if request_type in {"LaunchRequest", "IntentRequest", USER_EVENT}:
         return settings_event(app, request, system, user_id, device_id, now)
     return silent(request_type)

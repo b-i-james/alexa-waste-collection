@@ -7,7 +7,7 @@ import logging
 from time import sleep
 from zoneinfo import ZoneInfo
 
-from backend import reminders, rotation, seattle
+from backend import reminders, rotation, seattle, widget_test
 
 ZONE = ZoneInfo("America/Los_Angeles")
 LOGGER = logging.getLogger(__name__)
@@ -79,11 +79,15 @@ def calendar_fields(schedule, now):
 
 
 class WasteService:
-    def __init__(self, store, send_state, *, self_hosted=False, lookup=seattle.get_collections):
+    timezone = ZONE
+
+    def __init__(self, store, send_state, *, self_hosted=False, lookup=seattle.get_collections,
+                 widget_tests=False):
         self.store = store
         self.send_state = send_state
         self.self_hosted = self_hosted
         self.lookup = lookup
+        self.widget_tests = widget_tests
 
     def change(self, user_id, transform):
         for _ in range(3):
@@ -109,6 +113,8 @@ class WasteService:
             return result
 
         self.change(user_id, update)
+        if not installed and self.widget_tests:
+            widget_test.unpair(self, user_id, device_id)
 
     def set_entitlement(self, user_id, paid_until):
         self.change(user_id, lambda record: record | {"paidUntil": paid_until})
@@ -126,6 +132,16 @@ class WasteService:
         return self.change(user_id, update)
 
     def complete_and_publish(self, user_id, device_id, pickup_id, now):
+        if not isinstance(pickup_id, str):
+            return False
+        if pickup_id.startswith(widget_test.PICKUP_PREFIX):
+            if not self.widget_tests or not widget_test.dismiss(self, user_id, device_id, pickup_id, now):
+                return False
+            try:
+                self.publish(user_id, now, only_device=device_id)
+            except Exception:
+                LOGGER.warning("Could not restore the widget schedule immediately after test completion.")
+            return True
         if self.mark_done(user_id, device_id, pickup_id, now):
             LOGGER.info("Saved widget completion.")
         else:
@@ -238,9 +254,9 @@ class WasteService:
                         continue
             self.publish(current["userId"], now)
 
-    def publish(self, user_id, now, *, completion_device=None):
+    def publish(self, user_id, now, *, completion_device=None, only_device=None):
         lease = self.store.try_acquire_delivery(user_id)
-        if completion_device:
+        if completion_device or only_device:
             for _ in range(COMPLETION_LOCK_ATTEMPTS):
                 if lease:
                     break
@@ -255,7 +271,9 @@ class WasteService:
             # Both paths read after acquiring the lease so a scheduled send cannot overtake Done.
             current = self.store.get(user_id)
             devices = current.get("devices", [])
-            if completion_device in devices:
+            if only_device:
+                devices = [only_device] if only_device in devices else []
+            elif completion_device in devices:
                 if paid(current, now, self.self_hosted):
                     devices = [completion_device, *(device for device in devices if device != completion_device)]
                 else:
@@ -266,11 +284,23 @@ class WasteService:
         finally:
             self.store.release_delivery(user_id, lease)
 
+    def state_for_delivery(self, current, device_id, now, control):
+        return widget_test.overlay(control, current["userId"], device_id, now) or widget_state(
+            current, device_id, now, self_hosted=self.self_hosted,
+        )
+
+    def delivery_confirmed(self, current, device_id, now, control):
+        state = self.state_for_delivery(current, device_id, now, control)
+        return current.get("delivered", {}).get(device_id) == (
+            DELIVERY_RECEIPT_PREFIX + json.dumps(state, sort_keys=True)
+        )
+
     def deliver(self, current, now, devices):
         batches = defaultdict(list)
         delivered = current.get("delivered", {}).copy()
+        control = self.store.get(widget_test.CONTROL_KEY) if self.widget_tests else {}
         for device_id in devices:
-            state = widget_state(current, device_id, now, self_hosted=self.self_hosted)
+            state = self.state_for_delivery(current, device_id, now, control)
             serialized = json.dumps(state, sort_keys=True)
             if delivered.get(device_id) != DELIVERY_RECEIPT_PREFIX + serialized:
                 batches[serialized].append(device_id)

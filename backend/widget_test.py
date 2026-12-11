@@ -1,0 +1,127 @@
+"""Operator-controlled visual tests on one registered development device."""
+
+from datetime import datetime, timedelta
+from uuid import uuid4
+
+
+CONTROL_KEY = "widget-test-control"
+PICKUP_PREFIX = "widget-test-"
+
+
+def pending(record, key, now):
+    until = record.get(key)
+    return bool(until and datetime.fromisoformat(until) > now)
+
+
+def reset(record, **fields):
+    return {"userId": record["userId"], "revision": record["revision"], **fields}
+
+
+def pair_from_settings(app, user_id, device_id, now):
+    if not app.widget_tests or device_id not in app.store.get(user_id).get("devices", []):
+        return False
+
+    def bind(record):
+        if not pending(record, "pairUntil", now):
+            return record
+        return reset(record, target={"userId": user_id, "deviceId": device_id})
+
+    return app.change(CONTROL_KEY, bind)
+
+
+def unpair(app, user_id, device_id):
+    target = {"userId": user_id, "deviceId": device_id}
+
+    def clear(record):
+        return reset(record) if record.get("target") == target else record
+
+    app.change(CONTROL_KEY, clear)
+
+
+def overlay(control, user_id, device_id, now):
+    if control.get("target") != {"userId": user_id, "deviceId": device_id}:
+        return None
+    test = control.get("test", {})
+    if not pending(test, "expiresAt", now):
+        return None
+    return test["state"]
+
+
+def dismiss(app, user_id, device_id, pickup_id, now):
+    def clear(record):
+        state = overlay(record, user_id, device_id, now)
+        if not state or state["pickupId"] != pickup_id:
+            return record
+        return reset(record, target=record["target"])
+
+    return app.change(CONTROL_KEY, clear)
+
+
+def command(app, verb, now):
+    if not app.widget_tests:
+        return {"status": "disabled"}
+
+    if verb == "pair":
+        def begin(record):
+            if pending(record.get("test", {}), "expiresAt", now):
+                return record
+            return reset(record, pairUntil=(now + timedelta(minutes=5)).isoformat())
+
+        app.change(CONTROL_KEY, begin)
+
+    elif verb == "fire":
+        local = now.astimezone(app.timezone)
+        test = {
+            "expiresAt": (now + timedelta(minutes=30)).isoformat(),
+            "state": {
+                "status": "active",
+                "pickupId": PICKUP_PREFIX + uuid4().hex,
+                "pickupRelativeText": "Today",
+                "pickupDateText": f"{local:%A, %B} {local.day}",
+                "pickupMonthDayText": f"{local:%B} {local.day}",
+                "addressConfigured": True,
+                "recycling": True,
+                "holidayText": "Test reminder",
+            },
+        }
+
+        def arm(record):
+            target = record.get("target")
+            if not target or pending(record.get("test", {}), "expiresAt", now):
+                return record
+            user = app.store.get(target["userId"])
+            if target["deviceId"] not in user.get("devices", []):
+                return reset(record)
+            return record | {"test": test}
+
+        app.change(CONTROL_KEY, arm)
+
+    elif verb == "cancel":
+        def clear(record):
+            if not record.get("test"):
+                return record
+            return reset(record, target=record["target"])
+
+        app.change(CONTROL_KEY, clear)
+
+    control = app.store.get(CONTROL_KEY)
+    if pending(control, "pairUntil", now):
+        return {"status": "pairing", "expiresAt": control["pairUntil"]}
+    target = control.get("target")
+    if not target:
+        return {"status": "unpaired"}
+    user_id, device_id = target["userId"], target["deviceId"]
+    current = app.store.get(user_id)
+    if device_id not in current.get("devices", []):
+        return {"status": "unpaired"}
+    if verb in {"fire", "cancel"}:
+        app.publish(user_id, now, only_device=device_id)
+        current = app.store.get(user_id)
+        control = app.store.get(CONTROL_KEY)
+        if control.get("target") != target:
+            return command(app, "status", now)
+    state = overlay(control, user_id, device_id, now)
+    result = {"status": "active", "expiresAt": control["test"]["expiresAt"]} if state else {"status": "paired"}
+    if state or verb == "cancel":
+        result["deliveryConfirmed"] = app.delivery_confirmed(current, device_id, now, control)
+    return result
