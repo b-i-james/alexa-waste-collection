@@ -107,6 +107,34 @@ class WidgetStateTests(unittest.TestCase):
         self.assertEqual(state["nextPickupText"], "Next trash pickup is Wednesday, April 8")
         self.assertEqual(state["holidayText"], "Pickup is 1 day early because of the holiday")
 
+    def test_provider_names_change_text_but_keep_due_stream_ids_canonical(self):
+        pickup = Pickup(date(2026, 4, 8), garbage=True, recycling=False, food_yard=True)
+        state = format_widget_state(
+            pickup, now=datetime(2026, 4, 7, 9, tzinfo=self.zone), timezone=self.zone,
+            tier="free", material_names={
+                "trash": "Garbage & refuse", "recycling": "Blue cart",
+                "foodYard": "Organics / yard debris",
+            },
+        )
+        self.assertEqual(state["binStages"], {"trash": "open", "foodYard": "open"})
+        self.assertEqual(state["pickupScopeText"], "Next Garbage & refuse and Organics / yard debris pickup")
+        self.assertEqual(state["pickupActionText"], "Take out Garbage & refuse and Organics / yard debris")
+        self.assertEqual(state["pickupDoneText"], "Done taking out Garbage & refuse and Organics / yard debris")
+        self.assertEqual(state["binNameLabels"], {
+            "trash": "Garbage & refuse", "foodYard": "Organics / yard debris",
+        })
+        self.assertNotIn("recycling", state["binNameLabels"])
+
+    def test_provider_names_are_sanitized_and_garbage_only_has_no_other_stream(self):
+        state = format_widget_state(
+            Pickup(date(2026, 4, 8), garbage=True, recycling=False, food_yard=False),
+            now=datetime(2026, 4, 7, 9, tzinfo=self.zone), timezone=self.zone, tier="free",
+            material_names={"trash": " <script>General\nWaste!</script> ", "unknown": "Private"},
+        )
+        self.assertEqual(state["binStages"], {"trash": "open"})
+        self.assertEqual(state["pickupScopeText"], "Next General Waste pickup")
+        self.assertEqual(state["binNameLabels"], {"trash": "General Waste"})
+
     def test_zero_shift_has_no_holiday_text(self):
         pickup = Pickup(date(2026, 4, 8), holiday_shift_days=0, holiday_name="Spring Holiday")
         state = format_widget_state(

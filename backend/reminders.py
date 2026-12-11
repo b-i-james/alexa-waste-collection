@@ -7,6 +7,7 @@ entitlement. This module deliberately does not inspect client-provided claims.
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 import re
+import unicodedata
 from typing import Literal
 from zoneinfo import ZoneInfo
 
@@ -172,8 +173,8 @@ def _idle_payload(pickup: Pickup | None = None) -> dict:
     day = pickup.actual_date
     date_text = f"{day:%A, %B} {day.day}"
     materials = _materials(pickup)
-    waste = _material_phrase(materials)
-    action = _action_phrase(materials)
+    waste = _material_phrase(materials, {})
+    action = _action_phrase(materials, {})
     return {
         "status": "idle",
         "recycling": pickup.recycling,
@@ -192,26 +193,58 @@ def _idle_payload(pickup: Pickup | None = None) -> dict:
     }
 
 
+_MATERIAL_DEFAULTS = {
+    "trash": "trash",
+    "recycling": "recycling",
+    "foodYard": "food and yard waste",
+}
+
+
+def sanitize_material_names(material_names: object) -> dict[str, str]:
+    """Keep short, plain display labels for canonical pickup streams."""
+    if not isinstance(material_names, dict):
+        return {}
+    result = {}
+    for key in _MATERIAL_DEFAULTS:
+        value = material_names.get(key)
+        if not isinstance(value, str):
+            continue
+        # Remove control/format characters, then retain ordinary readable
+        # Unicode text and punctuation that commonly appears in stream names.
+        value = re.sub(r"<[^>]*>", " ", value)
+        value = "".join(
+            " " if unicodedata.category(char)[0] == "C" else char
+            for char in value
+            if unicodedata.category(char)[0] == "C"
+            or char.isalnum() or char.isspace() or char in "&'’-/"
+        )
+        value = " ".join(value.split())[:48].strip()
+        if value:
+            result[key] = value
+    return result
+
+
 def _materials(pickup: Pickup) -> tuple[str, ...]:
     return tuple(name for name, due in (("trash", pickup.garbage), ("recycling", pickup.recycling), ("foodYard", pickup.food_yard)) if due)
 
 
-def _material_phrase(materials: tuple[str, ...]) -> str:
-    labels = {"trash": "trash", "recycling": "recycling", "foodYard": "food and yard waste"}
-    names = [labels[name] for name in materials]
-    if len(names) <= 1:
-        return names[0] if names else "waste"
-    if len(names) == 2:
-        return f"{names[0]} and {names[1]}"
-    return f"{', '.join(names[:-1])}, and {names[-1]}"
+def _material_phrase(materials: tuple[str, ...], names: dict[str, str]) -> str:
+    labels = _MATERIAL_DEFAULTS | names
+    display = [labels[name] for name in materials]
+    if len(display) <= 1:
+        return display[0] if display else "waste"
+    if len(display) == 2:
+        return f"{display[0]} and {display[1]}"
+    return f"{', '.join(display[:-1])}, and {display[-1]}"
 
 
-def _action_phrase(materials: tuple[str, ...]) -> str:
+def _action_phrase(materials: tuple[str, ...], names: dict[str, str]) -> str:
     phrases = {"trash": "the trash", "recycling": "recycling", "foodYard": "food and yard waste"}
-    names = [phrases[name] for name in materials]
-    if len(names) <= 1:
-        return f"Take out {names[0]}" if names else "No bins due"
-    joined = f"{', '.join(names[:-1])}, and {names[-1]}" if len(names) > 2 else f"{names[0]} and {names[1]}"
+    phrases.update(names)
+    display = [phrases[name] for name in materials]
+    if len(display) <= 1:
+        return f"Take out {display[0]}" if display else "No bins due"
+    joined = f"{', '.join(display[:-1])}, and {display[-1]}" if len(display) > 2 else f"{display[0]} and {display[1]}"
     return f"Take out {joined}"
 
 
@@ -226,6 +259,7 @@ def format_widget_state(
     self_hosted: bool = False,
     completed_pickup_id: str | None = None,
     previous_pickups: tuple[Pickup, ...] | list[Pickup] = (),
+    material_names: object = None,
 ) -> dict:
     """Format widget state for the selected next pickup.
 
@@ -241,7 +275,15 @@ def format_widget_state(
     if pickup_expired(pickup, now, timezone):
         return _idle_payload()
 
+    names = sanitize_material_names(material_names)
     payload = _idle_payload(pickup)
+    if names:
+        materials = _materials(pickup)
+        payload["nextPickupText"] = f"Next {_material_phrase(materials, names)} pickup is {payload['pickupDateText']}"
+        payload["pickupScopeText"] = f"Next {_material_phrase(materials, names)} pickup"
+        payload["pickupActionText"] = _action_phrase(materials, names)
+        payload["pickupDoneText"] = f"Done taking out {_material_phrase(materials, names)}"
+        payload["binNameLabels"] = {name: names.get(name, _MATERIAL_DEFAULTS[name]) for name in materials}
     zone = _zone(timezone)
     policy = get_policy(tier, self_hosted=self_hosted)
     if policy is FREE_POLICY:

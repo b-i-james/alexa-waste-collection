@@ -80,6 +80,19 @@ class ServiceTests(unittest.TestCase):
         self.assertTrue(state["garbage"])
         self.assertFalse(state["foodYard"])
 
+    def test_provider_material_names_flow_into_display_state_without_changing_stream_ids(self):
+        self.store.user["profile"]["materialNames"] = {
+            "trash": "Garbage", "recycling": "Blue cart", "foodYard": "Organics",
+        }
+        self.store.user["profile"]["pickups"] = [
+            {"date": "2026-12-10", "garbage": True, "recycling": False, "foodYard": False},
+        ]
+        state = service.widget_state(self.store.user, FIRST, ACTIVE)
+        self.assertEqual(state["binStages"], {"trash": "open"})
+        self.assertEqual(state["pickupScopeText"], "Next Garbage pickup")
+        self.assertEqual(state["pickupActionText"], "Take out Garbage")
+        self.assertEqual(state["binNameLabels"], {"trash": "Garbage"})
+
     def test_recycling_only_and_food_yard_only_dates_do_not_speak_trash_routine(self):
         for material_row in (
             {"date": "2026-12-10", "garbage": False, "recycling": True},
@@ -106,6 +119,15 @@ class ServiceTests(unittest.TestCase):
             {"date": "2026-12-09", "garbage": False, "recycling": False, "foodYard": True},
             {"date": "2026-12-17", "garbage": True, "recycling": False, "foodYard": True},
         ])
+
+    def test_calendar_fields_preserve_sanitized_provider_stream_names(self):
+        schedule = SimpleNamespace(prem_code="prem", pickups=(), material_names={
+            "trash": "Garbage", "recycling": "Blue\nCart", "foodYard": "Organics!",
+        })
+        result = service.calendar_fields(schedule, ACTIVE)
+        self.assertEqual(result["materialNames"], {
+            "trash": "Garbage", "recycling": "Blue Cart", "foodYard": "Organics",
+        })
 
     def test_pickup_routine_uses_actual_local_pickup_day_and_existing_acknowledgement(self):
         self.assertEqual(self.app.pickup_routine(USER, FIRST, PICKUP_DAY),

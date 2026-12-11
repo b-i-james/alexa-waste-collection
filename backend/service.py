@@ -56,6 +56,7 @@ def widget_state(record, device_id, now, *, self_hosted=False):
             date.fromisoformat(row["date"]), recycling=bool(row.get("recycling", False)),
             garbage=bool(row.get("garbage", True)), food_yard=bool(row.get("foodYard", False)),
         ) for row in profile.get("pickups", [])],
+        material_names=profile.get("materialNames"),
     )
     state["addressConfigured"] = bool(profile.get("premCode"))
     if pickup and pickup.garbage and premium and profile.get("choreNames"):
@@ -91,11 +92,17 @@ def calendar_fields(schedule, now, previous_rows=()):
                 "foodYard": bool(old.get("foodYard", False)),
             })
     rows = sorted(rows_by_date.values(), key=lambda row: row["date"])
-    return {
+    result = {
         "premCode": schedule.prem_code,
         "pickups": rows,
         "calendarCheckedAt": now.isoformat(),
     }
+    material_names = reminders.sanitize_material_names(
+        getattr(schedule, "material_names", None)
+    )
+    if material_names:
+        result["materialNames"] = material_names
+    return result
 
 
 class WasteService:
