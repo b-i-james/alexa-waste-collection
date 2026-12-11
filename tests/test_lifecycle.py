@@ -1,0 +1,86 @@
+import unittest
+from copy import deepcopy
+from unittest.mock import Mock
+
+from backend.service import WasteService
+
+
+class Store:
+    def __init__(self):
+        self.records = {
+            'alice': {'userId': 'alice', 'revision': 1, 'devices': ['show'],
+                      'profile': {'providerConfig': 'encrypted address'}, 'setupByDevice': {'show': {'address': 'private'}}},
+            'bob': {'userId': 'bob', 'revision': 1, 'devices': ['other'], 'profile': {'premCode': 'private'}},
+            'widget-test-control': {'userId': 'widget-test-control', 'revision': 1,
+                                    'target': {'userId': 'alice', 'deviceId': 'show'}, 'test': {'state': 'test'}},
+        }
+        self.locked = False
+
+    def get(self, key):
+        return deepcopy(self.records.get(key, {'userId': key, 'revision': 0}))
+
+    def put(self, old, new):
+        if self.get(old['userId'])['revision'] != old['revision']:
+            return False
+        self.records[old['userId']] = deepcopy(new | {'revision': old['revision'] + 1})
+        return True
+
+    def try_acquire_delivery(self, user_id):
+        if self.locked:
+            return None
+        self.locked = True
+        return 'lease'
+
+    def release_delivery(self, user_id, lease):
+        self.locked = False
+
+
+class LifecycleTests(unittest.TestCase):
+    def setUp(self):
+        self.store = Store()
+        self.app = WasteService(self.store, Mock(), widget_tests=True)
+
+    def test_not_persisted_deletes_personal_data_and_fences_old_callbacks(self):
+        old = self.store.get('alice')
+        self.app.skill_disabled('alice', 'NOT_PERSISTED', '2026-12-11T00:00:00Z')
+        self.assertEqual(set(self.store.get('alice')), {'userId', 'revision', 'erased', 'lifecycleAt'})
+        self.assertFalse(self.store.put(old, old))
+        self.app.register('alice', 'show', True)
+        self.assertEqual(set(self.store.get('alice')), {'userId', 'revision', 'erased', 'lifecycleAt'})
+        self.assertNotIn('target', self.store.get('widget-test-control'))
+        self.assertIn('profile', self.store.get('bob'))
+
+    def test_persisted_disables_delivery_and_older_enable_is_ignored(self):
+        self.app.skill_disabled('alice', 'PERSISTED', '2026-12-11T00:00:00Z')
+        self.assertIn('profile', self.store.get('alice'))
+        self.assertTrue(self.store.get('alice')['disabled'])
+        self.app.skill_enabled('alice', '2026-12-10T00:00:00Z')
+        self.assertTrue(self.store.get('alice')['disabled'])
+        self.app.skill_enabled('alice', '2026-12-12T00:00:00Z')
+        self.assertNotIn('disabled', self.store.get('alice'))
+        with self.assertRaises(ValueError):
+            self.app.skill_disabled('alice', 'UNKNOWN', '2026-12-13T00:00:00Z')
+
+    def test_new_enable_after_erasure_allows_only_newer_requests(self):
+        self.app.erase_household('alice')
+        floor = self.store.get('alice')['lifecycleAt']
+        self.app.skill_enabled('alice', '2099-01-01T00:00:00Z')
+        self.assertFalse(self.store.get('alice').get('erased'))
+        self.assertFalse(self.app.accepts_request('alice', floor))
+        self.assertFalse(self.app.accepts_request('alice', None))
+        self.assertTrue(self.app.accepts_request('alice', '2099-01-02T00:00:00Z'))
+        self.assertTrue(self.app.accepts_request('bob', None))
+
+    def test_inflight_request_cannot_write_after_erase_and_reenable(self):
+        self.assertTrue(self.app.authorize_request('alice', '2026-12-01T00:00:00Z'))
+        other = WasteService(self.store, Mock(), widget_tests=True)
+        other.erase_household('alice')
+        other.skill_enabled('alice', '2099-01-01T00:00:00Z')
+        self.app.register('alice', 'show', True)
+        self.assertNotIn('devices', self.store.get('alice'))
+
+    def test_erase_fails_when_delivery_is_in_flight(self):
+        self.store.locked = True
+        with self.assertRaises(RuntimeError):
+            self.app.erase_household('alice')
+        self.assertIn('profile', self.store.get('alice'))

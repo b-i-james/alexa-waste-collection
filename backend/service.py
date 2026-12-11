@@ -1,7 +1,7 @@
 """Household configuration, completion and widget delivery."""
 
 from collections import defaultdict
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 import json
 import logging
 from time import sleep
@@ -139,16 +139,118 @@ class WasteService:
         self.lookup = lookup
         self.widget_tests = widget_tests
         self.provider_cipher = provider_cipher
+        self.request_user = None
+        self.request_time = None
 
     def change(self, user_id, transform):
         for _ in range(3):
             current = self.store.get(user_id)
+            if current.get("erased") or current.get("disabled"):
+                return False
+            if self.request_user == user_id and not self._request_allowed(current, self.request_time):
+                return False
             updated = transform(current)
             if updated == current:
                 return False
             if self.store.put(current, updated):
                 return True
         raise RuntimeError("The setting changed in another session. Try again.")
+
+    @staticmethod
+    def lifecycle_time(value):
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            if parsed.utcoffset() is None:
+                raise ValueError
+            return parsed
+        except (AttributeError, TypeError, ValueError):
+            raise ValueError("Invalid Alexa lifecycle timestamp.") from None
+
+    def erase_household(self, user_id, *, event_time=None):
+        """Erase one Alexa identity while fencing stale requests and deliveries."""
+        event_time = event_time or datetime.now(timezone.utc).isoformat()
+        event_at = self.lifecycle_time(event_time)
+        lease = self.store.try_acquire_delivery(user_id)
+        if not lease:
+            raise RuntimeError("A widget update is in progress. Please retry deletion.")
+        try:
+            for _ in range(3):
+                current = self.store.get(user_id)
+                if self.request_user == user_id and not self._request_allowed(current, self.request_time):
+                    raise RuntimeError("The household session has expired.")
+                if event_at and current.get("lifecycleAt"):
+                    previous = self.lifecycle_time(current["lifecycleAt"])
+                    if event_at < previous or (event_at == previous and not current.get("erased")):
+                        return
+                    if event_at == previous and current.get("erased"):
+                        break
+                erased = {"userId": user_id, "revision": current["revision"], "erased": True}
+                if event_time or current.get("lifecycleAt"):
+                    erased["lifecycleAt"] = event_time or current["lifecycleAt"]
+                if self.store.put(current, erased):
+                    break
+            else:
+                raise RuntimeError("The household changed during deletion. Please retry.")
+            def unpair(record):
+                if record.get("target", {}).get("userId") == user_id:
+                    return widget_test.reset(record)
+                return record
+            self.change(widget_test.CONTROL_KEY, unpair)
+        finally:
+            self.store.release_delivery(user_id, lease)
+
+    def skill_disabled(self, user_id, persistence_status, event_time):
+        event_at = self.lifecycle_time(event_time)
+        if persistence_status == "NOT_PERSISTED":
+            self.erase_household(user_id, event_time=event_time)
+            return
+        if persistence_status != "PERSISTED":
+            raise ValueError("Unknown Alexa user information persistence status.")
+        self._lifecycle_update(user_id, event_at, event_time, enabled=False)
+
+    def skill_enabled(self, user_id, event_time):
+        self._lifecycle_update(user_id, self.lifecycle_time(event_time), event_time, enabled=True)
+
+    def _lifecycle_update(self, user_id, event_at, event_time, *, enabled):
+        lease = self.store.try_acquire_delivery(user_id)
+        if not lease:
+            raise RuntimeError("A widget update is in progress. Please retry.")
+        try:
+            for _ in range(3):
+                current = self.store.get(user_id)
+                if current.get("lifecycleAt") and event_at <= self.lifecycle_time(current["lifecycleAt"]):
+                    return
+                if current.get("erased") and not enabled:
+                    return
+                updated = current | {"lifecycleAt": event_time}
+                if enabled:
+                    updated.pop("disabled", None)
+                    updated.pop("erased", None)
+                else:
+                    updated["disabled"] = True
+                if self.store.put(current, updated):
+                    return
+            raise RuntimeError("The household changed during lifecycle update. Please retry.")
+        finally:
+            self.store.release_delivery(user_id, lease)
+
+    def _request_allowed(self, current, request_time):
+        if current.get("disabled") or current.get("erased"):
+            return False
+        floor = current.get("lifecycleAt")
+        if not floor:
+            return True
+        try:
+            return self.lifecycle_time(request_time) > self.lifecycle_time(floor)
+        except ValueError:
+            return False
+
+    def accepts_request(self, user_id, request_time):
+        return self._request_allowed(self.store.get(user_id), request_time)
+
+    def authorize_request(self, user_id, request_time):
+        self.request_user, self.request_time = user_id, request_time
+        return self.accepts_request(user_id, request_time)
 
     def register(self, user_id, device_id, installed):
         def update(current):
@@ -415,7 +517,7 @@ class WasteService:
             return
         for current in self.store.users():
             profile = current.get("profile", {})
-            if not current.get("devices"):
+            if current.get("disabled") or current.get("erased") or not current.get("devices"):
                 continue
             if not (profile.get("premCode") or profile.get("providerConfig")):
                 self.publish(current["userId"], now)
@@ -468,7 +570,9 @@ class WasteService:
         try:
             # Both paths read after acquiring the lease so a scheduled send cannot overtake Done.
             current = self.store.get(user_id)
-            devices = current.get("devices", [])
+            if self.request_user == user_id and not self._request_allowed(current, self.request_time):
+                return
+            devices = [] if current.get("disabled") or current.get("erased") else current.get("devices", [])
             if only_device:
                 devices = [only_device] if only_device in devices else []
             elif completion_device in devices:

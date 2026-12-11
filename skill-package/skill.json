@@ -24,8 +24,10 @@
         ]
       }
     },
+    "events": {"subscriptions": [{"eventName": "SKILL_ENABLED"}, {"eventName": "SKILL_DISABLED"}]},
     "permissions": [{"name": "alexa::devices:all:address:full:read"}],
     "privacyAndCompliance": {
+      "locales": {"en-US": {"privacyPolicyUrl": "https://b-i-james.github.io/alexa-waste-collection/privacy/"}},
       "allowsPurchases": false,
       "usesPersonalInfo": true,
       "isChildDirected": false,

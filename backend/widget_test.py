@@ -18,15 +18,25 @@ def reset(record, **fields):
 
 
 def pair_device(app, user_id, device_id, now, *, source):
-    if not app.widget_tests or device_id not in app.store.get(user_id).get("devices", []):
+    if not app.widget_tests:
         return False
+    lease = app.store.try_acquire_delivery(user_id)
+    if not lease:
+        return False
+    try:
+        user = app.store.get(user_id)
+        if (not app._request_allowed(user, app.request_time) and app.request_user == user_id
+                or user.get("disabled") or user.get("erased") or device_id not in user.get("devices", [])):
+            return False
 
-    def bind(record):
-        if record.get("pairSource", "settings") != source or not pending(record, "pairUntil", now):
-            return record
-        return reset(record, target={"userId": user_id, "deviceId": device_id})
+        def bind(record):
+            if record.get("pairSource", "settings") != source or not pending(record, "pairUntil", now):
+                return record
+            return reset(record, target={"userId": user_id, "deviceId": device_id})
 
-    return app.change(CONTROL_KEY, bind)
+        return app.change(CONTROL_KEY, bind)
+    finally:
+        app.store.release_delivery(user_id, lease)
 
 
 def pair_from_settings(app, user_id, device_id, now):
