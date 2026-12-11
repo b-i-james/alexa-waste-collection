@@ -37,6 +37,25 @@ class SettingsLayoutTests(unittest.TestCase):
         self.assertEqual(device['eventArguments'], ['settings:device'])
         self.assertLess(self.address['items'].index(device), self.address['items'].index(field))
         self.assertEqual(field['initial'], '')
+        self.assertEqual(manual['pendingLabel'], 'Looking up address…')
+        self.assertEqual(device['pendingLabel'], 'Looking up address…')
+
+    def test_cloud_actions_show_local_progress_and_allow_retry(self):
+        action = self.document['layouts']['Action']['item']
+        start, retry, submit = action['onPress']
+        self.assertIn({'name': 'PendingSettingsAction', 'value': ''}, self.form['bind'])
+        self.assertEqual(start, {
+            'type': 'SetValue',
+            'componentId': 'settingsForm',
+            'property': 'PendingSettingsAction',
+            'value': '${eventArguments[0]}',
+        })
+        self.assertEqual(action['disabled'], "${PendingSettingsAction != ''}")
+        self.assertIn('pendingLabel', action['item']['item']['text'])
+        self.assertEqual(submit, {'type': 'SendEvent', 'arguments': '${eventArguments}'})
+        self.assertEqual(retry['type'], 'Sequential')
+        self.assertEqual(retry['sequencer'], 'settingsRetry')
+        self.assertEqual(retry['commands'], [{**start, 'delay': 10000, 'value': ''}])
 
     def test_device_address_issue_guidance_covers_each_backend_classification(self):
         issue_nodes = {node['when'].split("== '")[1].split("'")[0]: node for node in self.address['items'] if node.get('when', '').startswith('${settings.addressIssue ==')}

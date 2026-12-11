@@ -6,17 +6,43 @@
     "Action": {
       "parameters": [
         "label",
-        "eventArguments"
+        "eventArguments",
+        {
+          "name": "pendingLabel",
+          "default": "Updating…"
+        }
       ],
       "item": {
         "type": "TouchWrapper",
         "height": "64dp",
-        "accessibilityLabel": "${label}",
+        "accessibilityLabel": "${PendingSettingsAction == eventArguments[0] ? pendingLabel : label}",
         "role": "button",
-        "onPress": {
-          "type": "SendEvent",
-          "arguments": "${eventArguments}"
-        },
+        "disabled": "${PendingSettingsAction != ''}",
+        "onPress": [
+          {
+            "type": "SetValue",
+            "componentId": "settingsForm",
+            "property": "PendingSettingsAction",
+            "value": "${eventArguments[0]}"
+          },
+          {
+            "type": "Sequential",
+            "sequencer": "settingsRetry",
+            "commands": [
+              {
+                "type": "SetValue",
+                "delay": 10000,
+                "componentId": "settingsForm",
+                "property": "PendingSettingsAction",
+                "value": ""
+              }
+            ]
+          },
+          {
+            "type": "SendEvent",
+            "arguments": "${eventArguments}"
+          }
+        ],
         "item": {
           "type": "Frame",
           "backgroundColor": "#BCEFCF",
@@ -27,7 +53,7 @@
             "height": "100%",
             "paddingLeft": "16dp",
             "textAlignVertical": "center",
-            "text": "${label}",
+            "text": "${PendingSettingsAction == eventArguments[0] ? pendingLabel : label}",
             "color": "#142620",
             "fontSize": "18dp",
             "paddingRight": "16dp",
@@ -189,6 +215,10 @@
                   {
                     "name": "ConfirmClear",
                     "value": false
+                  },
+                  {
+                    "name": "PendingSettingsAction",
+                    "value": ""
                   }
                 ],
                 "items": [
@@ -253,6 +283,7 @@
                       {
                         "type": "Action",
                         "label": "Use Alexa device address",
+                        "pendingLabel": "Looking up address…",
                         "eventArguments": [
                           "settings:device"
                         ],
@@ -281,6 +312,7 @@
                         "when": "${!environment.disallowEditText}",
                         "type": "Action",
                         "label": "Look up typed address",
+                        "pendingLabel": "Looking up address…",
                         "eventArguments": "${['settings:manual', DraftAddress]}",
                         "spacing": "4dp"
                       },

@@ -75,7 +75,9 @@ class WidgetLayoutTests(unittest.TestCase):
             self.assertEqual(timeout["commands"][0], {"type": "Idle", "delay": 5000})
             self.assertEqual(timeout["commands"][1]["value"], False)
         self.assertIn("Opening settings…", address["item"]["item"]["text"])
-        self.assertIn("Opening\\u2026", json.dumps(gear["item"]))
+        indicator = gear["item"]["item"]["item"]["items"][1]
+        self.assertEqual(indicator["text"], "…")
+        self.assertEqual(indicator["display"], "${settingsOpening ? 'normal' : 'none'}")
         serialized = json.dumps(self.document)
         self.assertNotIn("EditText", serialized)
         for command in ("Speak", "PlayMedia"):

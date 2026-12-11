@@ -173,8 +173,8 @@
                           },
                           {
                             "type": "Text",
-                            "text": "Opening…",
-                            "fontSize": "10dp",
+                            "text": "…",
+                            "fontSize": "24dp",
                             "fontWeight": "600",
                             "color": "#F1F6F3",
                             "maxLines": 1,

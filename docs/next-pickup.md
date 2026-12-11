@@ -16,6 +16,8 @@ The active window ends at 9 a.m. local time on pickup day. The hosted free setti
 
 The widget leads with the collection day or **Today** and **Tomorrow** when the pickup is close. The date and holiday reason remain visible during the lead-up. During an active reminder the card turns red, puts the pickup action in large text, and keeps **Mark done** at the bottom. Done has its own text state. The settings cog stays in the same place. Settings offers the Echo's saved address or a typed Seattle address and explains the Seattle Public Utilities lookup before you submit.
 
+The widget responds to the cog immediately while Alexa opens full-screen settings. The form loads saved preferences from the backend and keeps edits on the Echo until you submit them. Address lookup starts when you choose an address action. The form shows **Looking up address…** or **Updating…** while waiting for a response.
+
 Each bin stays closed for the first half of the time between its collections, then cracks open. It opens wider at 90% or when the reminder begins, whichever comes first. If Seattle has yet to provide a previous collection date for that bin, it opens when the reminder begins. The artwork is served from the public repository at a pinned commit. The image URLs contain only bin types and lid poses.
 
 The alert header reads **It's Garbage Day!**. Once Alexa accepts **Mark done**, a brief silent check and confetti overlay confirms the action while schedule data updates independently. A provider can supply its own short display names for trash, recycling, and food and yard waste. A stream absent from a date stays out of the reminder and the illustrated bin row.
