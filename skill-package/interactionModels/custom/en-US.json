@@ -56,7 +56,8 @@
             "buy garbage day subscription",
             "buy the garbage day subscription",
             "subscribe to garbage day",
-            "get garbage day subscription"
+            "get garbage day subscription",
+            "buy garbage day plus"
           ]
         },
         {
@@ -64,7 +65,8 @@
           "samples": [
             "cancel my garbage day subscription",
             "cancel the garbage day subscription",
-            "cancel garbage day subscription"
+            "cancel garbage day subscription",
+            "cancel garbage day plus"
           ]
         },
         {
@@ -73,7 +75,8 @@
             "refund garbage day subscription",
             "refund my garbage day subscription",
             "return garbage day subscription",
-            "get a refund for garbage day subscription"
+            "get a refund for garbage day subscription",
+            "refund garbage day plus"
           ]
         }
       ],
