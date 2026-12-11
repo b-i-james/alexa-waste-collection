@@ -14,6 +14,10 @@ The idle widget shows the next scheduled trash date and includes recycling when 
 
 The active window ends at 9 a.m. local time on pickup day. The hosted free settings replace the prototype's initial 8 a.m. default. The free self-hosted edition retains the configurable features. The widget shows who has trash duty when a rotation is configured. Enter names in order, separated by commas. Updating the order or names starts the new order with the next pickup. Holidays move the date without shifting the rotation week.
 
+The widget leads with the collection day or **Today** and **Tomorrow** when the pickup is close. The date and holiday reason remain visible during the lead-up. During an active reminder the card turns red, puts the pickup action in large text, and keeps **Mark done** at the bottom. Done has its own text state. The settings cog stays in the same place. Settings offers the Echo's saved address or a typed Seattle address and explains the Seattle Public Utilities lookup before you submit.
+
+The layout follows the glanceable text hierarchy in Alexa's calendar template and the single footer action from its action template. For supported models, still test on real hardware at the distance where people use their Show. Confirm the on-screen keyboard, reading order, silent touch, and time to show Done. The authoring and web previews can verify the layout but cannot measure physical readability or delivery. [Alexa widget templates](https://developer.amazon.com/en-US/alexa/alexa-haus/widget-responsive-templates) · [Design and accessibility guidelines](https://developer.amazon.com/en-US/alexa/alexa-haus/widget-guidelines)
+
 ## Prominence on Echo Show
 
 Use the built-in Favorite Widget Panel and Adaptive Content on a compatible Show. These device controls are available with the free widget. The idle tile becomes a high-contrast pickup alert with a **Mark done** button.

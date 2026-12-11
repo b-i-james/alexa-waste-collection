@@ -21,7 +21,8 @@ class SettingsLayoutTests(unittest.TestCase):
         close, = [node for node in self.header['items'] if node.get('accessibilityLabel') == 'Close settings']
         self.assertEqual(self.shell['type'], 'Container')
         self.assertEqual(self.scroll['type'], 'ScrollView')
-        self.assertGreaterEqual(int(close['height'].removesuffix('dp')), 44)
+        self.assertEqual(self.scroll['grow'], 1)
+        self.assertGreaterEqual(int(close['height'].removesuffix('dp')), 48)
         self.assertEqual(close['role'], 'button')
         self.assertEqual(close['onPress'], [{'type': 'Finish'}])
         self.assertEqual(close['item']['item']['text'], 'Close')
@@ -34,7 +35,8 @@ class SettingsLayoutTests(unittest.TestCase):
         self.assertEqual(field['field'], 'DraftAddress')
         self.assertEqual(manual['eventArguments'], "${['settings:manual', DraftAddress]}")
         self.assertEqual(device['eventArguments'], ['settings:device'])
-        self.assertLess(self.address['items'].index(manual), self.address['items'].index(device))
+        self.assertLess(self.address['items'].index(device), self.address['items'].index(field))
+        self.assertEqual(field['initial'], '')
 
     def test_device_address_issue_guidance_covers_each_backend_classification(self):
         issue_nodes = {node['when'].split("== '")[1].split("'")[0]: node for node in self.address['items'] if node.get('when', '').startswith('${settings.addressIssue ==')}
@@ -46,6 +48,45 @@ class SettingsLayoutTests(unittest.TestCase):
         self.assertIn('no saved address', issue_nodes['missing']['text'])
         self.assertIn('Seattle, US', issue_nodes['unsupported']['text'])
         self.assertIn('Seattle street address', issue_nodes['unsupported']['text'])
+
+    def test_guidance_and_lookup_results_precede_address_entry(self):
+        nodes = self.address['items']
+        field_index = next(i for i, node in enumerate(nodes) if node.get('field') == 'DraftAddress')
+        notice_index = next(i for i, node in enumerate(nodes) if node.get('text') == '${settings.notice}')
+        self.assertLess(notice_index, field_index)
+        for index, node in enumerate(nodes):
+            if node.get('when', '').startswith('${settings.addressIssue =='):
+                self.assertLess(index, field_index)
+                self.assertNotIn('maxLines', node)
+        text = ' '.join(node.get('text', '') for node in nodes)
+        self.assertIn('Seattle only.', text)
+        self.assertIn('Seattle Public Utilities', text)
+        self.assertIn("don't keep the full address", text)
+        self.assertIn('allow Device Address for Garbage Day', text)
+
+    def test_setup_hides_secondary_controls_until_a_pickup_exists(self):
+        nodes = self.address['items']
+        premium = next(node for node in nodes if 'settings.premium &&' in node.get('when', ''))
+        clear = next(node for node in nodes if node.get('accessibilityLabel') == 'Clear saved settings')
+        self.assertIn('settings.pickupId', premium['when'])
+        self.assertEqual(clear['when'], '${settings.pickupId}')
+        self.assertTrue(any(node.get('when') == '${settings.notice && settings.alertOnly}' for node in self.items))
+
+    def test_actions_and_fields_have_readable_contrast_and_touch_targets(self):
+        action = self.document['layouts']['Action']['item']
+        self.assertGreaterEqual(int(action['height'].removesuffix('dp')), 48)
+        self.assertEqual(action['item']['backgroundColor'], '#BCEFCF')
+        self.assertEqual(action['item']['item']['color'], '#142620')
+        self.assertEqual(action['item']['item']['paddingRight'], '16dp')
+        field = self.document['layouts']['Field']['item']['items'][1]
+        self.assertGreaterEqual(int(field['height'].removesuffix('dp')), 48)
+        self.assertEqual(field['type'], 'Frame')
+        self.assertEqual(field['backgroundColor'], '#213D31')
+        self.assertEqual(field['item']['color'], '#F5FAF1')
+        self.assertEqual(field['item']['type'], 'EditText')
+        title = self.header['items'][0]
+        self.assertEqual(title['shrink'], 1)
+        self.assertNotIn('width', title)
 
     def test_settings_and_existing_event_contracts_are_preserved(self):
         serialized = json.dumps(self.address)

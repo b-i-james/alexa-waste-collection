@@ -32,36 +32,62 @@
           {
             "name": "status",
             "value": "${reminder.status == 'active' && reminder.pickupId && completedPickupId == reminder.pickupId ? 'completed' : (reminder.status || 'idle')}"
+          },
+          {
+            "name": "active",
+            "value": "${status == 'active'}"
+          },
+          {
+            "name": "done",
+            "value": "${status == 'completed'}"
+          },
+          {
+            "name": "setup",
+            "value": "${reminder.addressConfigured == false || !reminder.status}"
+          },
+          {
+            "name": "scheduled",
+            "value": "${reminder.pickupDateText || reminder.nextPickupText}"
+          },
+          {
+            "name": "compact",
+            "value": "${viewport.width < 300 || viewport.height < 410}"
+          },
+          {
+            "name": "crowded",
+            "value": "${reminder.holidayText && reminder.choreName}"
           }
         ],
         "width": "100%",
         "height": "100%",
-        "backgroundColor": "${status == 'active' ? '#7A1F12' : '#24332F'}",
+        "backgroundColor": "${active ? '#90261B' : '#142620'}",
         "item": {
           "type": "Container",
           "width": "100%",
           "height": "100%",
-          "padding": "4vw",
-          "justifyContent": "start",
+          "padding": "${compact ? '14dp' : '20dp'}",
           "items": [
             {
               "type": "Container",
               "direction": "row",
               "width": "100%",
-              "height": "${status == 'active' ? 'auto' : '48dp'}",
+              "height": "48dp",
+              "shrink": 0,
               "alignItems": "center",
               "items": [
                 {
                   "type": "Text",
+                  "id": "brand",
                   "text": "Garbage Day",
-                  "fontSize": "4.5vw",
-                  "fontWeight": "500",
-                  "color": "#DCE8E2",
+                  "fontFamily": "Amazon Ember Display",
+                  "fontSize": "${compact ? '20dp' : '24dp'}",
+                  "fontWeight": "600",
+                  "color": "#F5FAF1",
+                  "maxLines": 1,
                   "grow": 1
                 },
                 {
                   "type": "TouchWrapper",
-                  "display": "${status == 'active' ? 'none' : 'normal'}",
                   "accessibilityLabel": "Settings",
                   "accessibilityHint": "Open Garbage Day settings",
                   "role": "button",
@@ -82,7 +108,7 @@
                     "type": "Frame",
                     "width": "100%",
                     "height": "100%",
-                    "backgroundColor": "#344740",
+                    "backgroundColor": "#252F2A",
                     "borderRadius": "24dp",
                     "item": {
                       "type": "Container",
@@ -103,159 +129,207 @@
             },
             {
               "type": "Frame",
-              "display": "${status == 'active' ? 'none' : 'normal'}",
               "width": "100%",
-              "height": "1dp",
-              "backgroundColor": "#52645C",
-              "spacing": "6dp"
+              "height": "3dp",
+              "shrink": 0,
+              "spacing": "4dp",
+              "borderRadius": "2dp",
+              "backgroundColor": "${active ? '#F9CE78' : (done ? '#BCEFCF' : '#4F7260')}"
             },
             {
               "type": "Container",
+              "id": "pickupContent",
               "width": "100%",
               "grow": 1,
               "shrink": 1,
-              "spacing": "${status == 'active' ? '0dp' : '8dp'}",
-              "justifyContent": "${status == 'active' ? 'spaceAround' : 'center'}",
+              "spacing": "6dp",
+              "justifyContent": "center",
               "items": [
                 {
                   "type": "Text",
-                  "display": "${status != 'active' && reminder.pickupDateText ? 'normal' : 'none'}",
-                  "text": "${reminder.recycling ? 'Next trash and recycling pickup' : 'Next trash pickup'}",
-                  "fontSize": "6vw",
-                  "fontWeight": "600",
-                  "color": "#C5D6CD",
-                  "maxLines": 2
-                },
-                {
-                  "type": "Text",
-                  "display": "${status != 'active' && reminder.nextPickupText ? 'normal' : 'none'}",
-                  "text": "${reminder.pickupDateText || reminder.nextPickupText}",
-                  "fontSize": "${reminder.pickupDateText ? '12vw' : '8vw'}",
-                  "fontWeight": "700",
-                  "color": "#FFFFFF",
-                  "maxLines": "${reminder.pickupDateText ? 2 : 4}",
-                  "spacing": "3dp"
-                },
-                {
-                  "type": "Text",
-                  "display": "${status == 'active' ? 'normal' : 'none'}",
-                  "text": "${reminder.recycling ? 'Take out the trash and recycling' : 'Take out the trash'}",
-                  "fontSize": "${reminder.holidayText || reminder.choreName ? '10vw' : '12vw'}",
-                  "fontWeight": "700",
-                  "color": "#FFFFFF",
-                  "maxLines": 3
-                },
-                {
-                  "type": "Text",
-                  "display": "${status == 'active' && reminder.holidayText && reminder.nextPickupText ? 'normal' : 'none'}",
-                  "text": "${reminder.nextPickupText}",
-                  "fontSize": "5vw",
-                  "fontWeight": "500",
-                  "color": "#FFFFFF",
-                  "maxLines": 2
-                },
-                {
-                  "type": "Text",
-                  "display": "${status == 'completed' ? 'normal' : 'none'}",
-                  "text": "Done",
-                  "fontSize": "6vw",
-                  "fontWeight": "500",
-                  "color": "#E5EDEF",
-                  "spacing": "6dp"
-                },
-                {
-                  "type": "Text",
-                  "display": "${status == 'expired' ? 'normal' : 'none'}",
-                  "text": "Reminder expired",
-                  "fontSize": "6vw",
-                  "fontWeight": "500",
-                  "color": "#E5EDEF"
-                },
-                {
-                  "type": "Text",
-                  "display": "${status == 'idle' && !reminder.nextPickupText && !(reminder.addressConfigured == false) ? 'normal' : 'none'}",
-                  "text": "No upcoming pickup",
-                  "fontSize": "9vw",
-                  "fontWeight": "600",
-                  "color": "#FFFFFF",
-                  "maxLines": 2
-                },
-                {
-                  "type": "Text",
-                  "display": "${status == 'idle' && reminder.addressConfigured == false ? 'normal' : 'none'}",
-                  "text": "See your Seattle pickup dates",
-                  "fontSize": "9vw",
-                  "fontWeight": "600",
-                  "color": "#FFFFFF",
-                  "maxLines": 2
-                },
-                {
-                  "type": "TouchWrapper",
-                  "display": "${status == 'idle' && reminder.addressConfigured == false ? 'normal' : 'none'}",
-                  "accessibilityLabel": "Set collection address",
-                  "accessibilityHint": "Open Garbage Day settings to add an address",
-                  "role": "button",
+                  "id": "pickupScope",
                   "width": "100%",
-                  "height": "48dp",
-                  "onPress": [
-                    {
-                      "type": "SendEvent",
-                      "arguments": [
-                        "waste-reminder:settings"
-                      ],
-                      "flags": {
-                        "interactionMode": "STANDARD"
-                      }
-                    }
-                  ],
-                  "item": {
-                    "type": "Frame",
-                    "width": "100%",
-                    "height": "100%",
-                    "borderRadius": "10dp",
-                    "backgroundColor": "#C6E3D2",
-                    "item": {
-                      "type": "Text",
-                      "width": "100%",
-                      "height": "100%",
-                      "text": "Set collection address",
-                      "textAlign": "center",
-                      "textAlignVertical": "center",
-                      "fontSize": "${viewport.width < 230 ? '16dp' : '20dp'}",
-                      "maxLines": 2,
-                      "fontWeight": "600",
-                      "color": "#182D24"
-                    }
-                  },
-                  "spacing": "12dp"
-                },
-                {
-                  "type": "Text",
-                  "display": "${reminder.holidayText ? 'normal' : 'none'}",
-                  "text": "${reminder.holidayText}",
-                  "fontSize": "${status == 'active' ? '4.5vw' : '6vw'}",
+                  "text": "${reminder.recycling ? 'Next trash and recycling pickup' : 'Next trash pickup'}",
+                  "fontFamily": "Amazon Ember Display",
+                  "fontSize": "${compact ? '19dp' : '23dp'}",
                   "fontWeight": "600",
-                  "color": "${status == 'active' ? '#FFE08A' : '#F0C979'}",
-                  "maxLines": "${status == 'active' ? 2 : 3}",
-                  "spacing": "6dp"
+                  "color": "#BCEFCF",
+                  "maxLines": 2,
+                  "display": "${!active && !done && reminder.pickupDateText ? 'normal' : 'none'}"
                 },
                 {
                   "type": "Text",
-                  "display": "${reminder.choreName ? 'normal' : 'none'}",
-                  "text": "${'On trash duty: ' + reminder.choreName}",
-                  "fontSize": "${status == 'active' ? '5vw' : '6vw'}",
+                  "id": "pickupDay",
+                  "width": "100%",
+                  "text": "${reminder.pickupRelativeText || reminder.pickupWeekdayText || reminder.pickupDateText || reminder.nextPickupText}",
+                  "fontFamily": "Amazon Ember Display",
+                  "fontSize": "${reminder.pickupWeekdayText || reminder.pickupRelativeText ? (compact ? '38dp' : '48dp') : (compact ? '29dp' : '36dp')}",
                   "fontWeight": "700",
-                  "color": "#FFFFFF",
-                  "maxLines": 2,
-                  "spacing": "6dp"
+                  "color": "#F5FAF1",
+                  "maxLines": 3,
+                  "display": "${!active && !done && scheduled ? 'normal' : 'none'}",
+                  "lineHeight": "104%"
                 },
+                {
+                  "type": "Text",
+                  "id": "pickupCalendarDate",
+                  "width": "100%",
+                  "text": "${reminder.pickupRelativeText ? reminder.pickupDateText : reminder.pickupMonthDayText}",
+                  "fontFamily": "Amazon Ember Display",
+                  "fontSize": "${compact ? '19dp' : '23dp'}",
+                  "fontWeight": "600",
+                  "color": "#F5FAF1",
+                  "maxLines": 2,
+                  "display": "${!active && !done && reminder.pickupMonthDayText ? 'normal' : 'none'}",
+                  "spacing": "${compact ? '4dp' : '7dp'}"
+                },
+                {
+                  "type": "Text",
+                  "id": "turnTitle",
+                  "width": "100%",
+                  "text": "${reminder.recycling ? 'Take out the trash and recycling' : 'Take out the trash'}",
+                  "fontFamily": "Amazon Ember Display",
+                  "fontSize": "${compact ? (crowded ? '31dp' : '35dp') : (crowded ? '41dp' : '46dp')}",
+                  "fontWeight": "700",
+                  "color": "#F5FAF1",
+                  "maxLines": 4,
+                  "display": "${active ? 'normal' : 'none'}",
+                  "lineHeight": "104%"
+                },
+                {
+                  "type": "Text",
+                  "id": "completionTitle",
+                  "width": "100%",
+                  "text": "Done",
+                  "fontFamily": "Amazon Ember Display",
+                  "fontSize": "${compact ? '38dp' : '48dp'}",
+                  "fontWeight": "700",
+                  "color": "#BCEFCF",
+                  "maxLines": 2,
+                  "display": "${done ? 'normal' : 'none'}",
+                  "lineHeight": "104%"
+                },
+                {
+                  "type": "Text",
+                  "id": "completionDetail",
+                  "width": "100%",
+                  "text": "${reminder.recycling ? 'Trash and recycling are out' : 'Trash is out'}",
+                  "fontFamily": "Amazon Ember Display",
+                  "fontSize": "${compact ? '19dp' : '23dp'}",
+                  "fontWeight": "600",
+                  "color": "#F5FAF1",
+                  "maxLines": 2,
+                  "display": "${done ? 'normal' : 'none'}"
+                },
+                {
+                  "type": "Text",
+                  "id": "reminderDate",
+                  "width": "100%",
+                  "text": "${reminder.pickupRelativeText ? reminder.pickupRelativeText + ' · ' + (compact ? (reminder.pickupMonthDayText || reminder.pickupDateText) : reminder.pickupDateText) : reminder.pickupDateText}",
+                  "fontFamily": "Amazon Ember Display",
+                  "fontSize": "${compact ? '19dp' : '23dp'}",
+                  "fontWeight": "600",
+                  "color": "${active ? '#FFE2D6' : '#CEE2D4'}",
+                  "maxLines": 2,
+                  "display": "${(active || done) && reminder.pickupDateText ? 'normal' : 'none'}",
+                  "spacing": "${compact ? '4dp' : '7dp'}"
+                },
+                {
+                  "type": "Text",
+                  "id": "holidayMessage",
+                  "width": "100%",
+                  "text": "${reminder.holidayText}",
+                  "fontFamily": "Amazon Ember Display",
+                  "fontSize": "${compact ? '17dp' : '21dp'}",
+                  "fontWeight": "600",
+                  "color": "#F9CE78",
+                  "maxLines": 3,
+                  "display": "${reminder.holidayText ? 'normal' : 'none'}",
+                  "spacing": "${compact ? '4dp' : '7dp'}",
+                  "lineHeight": "110%"
+                },
+                {
+                  "type": "Text",
+                  "id": "assignedTo",
+                  "width": "100%",
+                  "text": "${'On trash duty: ' + reminder.choreName}",
+                  "fontFamily": "Amazon Ember Display",
+                  "fontSize": "${compact ? '17dp' : '21dp'}",
+                  "fontWeight": "600",
+                  "color": "#F5FAF1",
+                  "maxLines": 3,
+                  "display": "${!done && reminder.choreName ? 'normal' : 'none'}",
+                  "spacing": "${compact ? '4dp' : '7dp'}",
+                  "lineHeight": "110%"
+                },
+                {
+                  "type": "Text",
+                  "id": "emptyTitle",
+                  "width": "100%",
+                  "text": "No upcoming pickup",
+                  "fontFamily": "Amazon Ember Display",
+                  "fontSize": "${compact ? '31dp' : '40dp'}",
+                  "fontWeight": "700",
+                  "color": "#F5FAF1",
+                  "maxLines": 2,
+                  "display": "${!active && !done && !scheduled && !setup && status != 'expired' ? 'normal' : 'none'}"
+                },
+                {
+                  "type": "Text",
+                  "id": "expiredTitle",
+                  "width": "100%",
+                  "text": "Reminder expired",
+                  "fontFamily": "Amazon Ember Display",
+                  "fontSize": "${compact ? '30dp' : '38dp'}",
+                  "fontWeight": "700",
+                  "color": "#F5FAF1",
+                  "maxLines": 2,
+                  "display": "${status == 'expired' && !scheduled ? 'normal' : 'none'}"
+                },
+                {
+                  "type": "Text",
+                  "id": "setupTitle",
+                  "width": "100%",
+                  "text": "Set up pickup",
+                  "fontFamily": "Amazon Ember Display",
+                  "fontSize": "${compact ? '35dp' : '44dp'}",
+                  "fontWeight": "700",
+                  "color": "#F5FAF1",
+                  "maxLines": 2,
+                  "display": "${!active && !done && !scheduled && setup ? 'normal' : 'none'}"
+                },
+                {
+                  "type": "Text",
+                  "id": "setupDetail",
+                  "width": "100%",
+                  "text": "Add a Seattle address to see your collection days.",
+                  "fontFamily": "Amazon Ember Display",
+                  "fontSize": "${compact ? '19dp' : '23dp'}",
+                  "fontWeight": "500",
+                  "color": "#CEE2D4",
+                  "maxLines": 3,
+                  "display": "${!active && !done && !scheduled && setup ? 'normal' : 'none'}",
+                  "spacing": "${compact ? '4dp' : '7dp'}"
+                }
+              ]
+            },
+            {
+              "type": "Container",
+              "id": "pickupActions",
+              "width": "100%",
+              "display": "${(active && reminder.pickupId) || (!active && !done && !scheduled && setup) ? 'normal' : 'none'}",
+              "spacing": "8dp",
+              "shrink": 0,
+              "items": [
                 {
                   "type": "TouchWrapper",
-                  "display": "${status == 'active' && reminder.pickupId ? 'normal' : 'none'}",
+                  "id": "completePickup",
+                  "display": "${active && reminder.pickupId ? 'normal' : 'none'}",
                   "accessibilityLabel": "Mark done",
                   "role": "button",
                   "width": "100%",
-                  "height": "48dp",
+                  "height": "56dp",
+                  "shrink": 0,
                   "onPress": [
                     {
                       "type": "SendEvent",
@@ -272,18 +346,63 @@
                     "type": "Frame",
                     "width": "100%",
                     "height": "100%",
-                    "borderRadius": "10dp",
-                    "backgroundColor": "#FFFFFF",
+                    "borderRadius": "12dp",
+                    "backgroundColor": "#FFF3DC",
                     "item": {
                       "type": "Text",
+                      "id": "completePickupLabel",
                       "width": "100%",
-                      "height": "100%",
                       "text": "Mark done",
-                      "textAlign": "center",
-                      "textAlignVertical": "center",
+                      "fontFamily": "Amazon Ember Display",
                       "fontSize": "20dp",
                       "fontWeight": "700",
-                      "color": "#5A160D"
+                      "color": "#56190F",
+                      "maxLines": 2,
+                      "height": "100%",
+                      "textAlign": "center",
+                      "textAlignVertical": "center"
+                    }
+                  }
+                },
+                {
+                  "type": "TouchWrapper",
+                  "id": "setAddress",
+                  "display": "${!active && !done && !scheduled && setup ? 'normal' : 'none'}",
+                  "accessibilityLabel": "Set collection address",
+                  "role": "button",
+                  "width": "100%",
+                  "height": "56dp",
+                  "shrink": 0,
+                  "onPress": [
+                    {
+                      "type": "SendEvent",
+                      "arguments": [
+                        "waste-reminder:settings"
+                      ],
+                      "flags": {
+                        "interactionMode": "STANDARD"
+                      }
+                    }
+                  ],
+                  "item": {
+                    "type": "Frame",
+                    "width": "100%",
+                    "height": "100%",
+                    "borderRadius": "12dp",
+                    "backgroundColor": "#BCEFCF",
+                    "item": {
+                      "type": "Text",
+                      "id": "setAddressLabel",
+                      "width": "100%",
+                      "text": "Set collection address",
+                      "fontFamily": "Amazon Ember Display",
+                      "fontSize": "20dp",
+                      "fontWeight": "700",
+                      "color": "#142620",
+                      "maxLines": 2,
+                      "height": "100%",
+                      "textAlign": "center",
+                      "textAlignVertical": "center"
                     }
                   }
                 }
@@ -308,7 +427,7 @@
         },
         {
           "type": "path",
-          "fill": "#344740",
+          "fill": "#252F2A",
           "pathData": "M 8.6,12 a 3.4,3.4 0 1 1 6.8,0 a 3.4,3.4 0 1 1 -6.8,0"
         }
       ]

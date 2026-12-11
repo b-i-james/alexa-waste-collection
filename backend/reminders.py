@@ -172,6 +172,8 @@ def _idle_payload(pickup: Pickup | None = None) -> dict:
         "pickupId": pickup.pickup_id,
         "nextPickupText": f"Next {waste} pickup is {date_text}",
         "pickupDateText": date_text,
+        "pickupWeekdayText": day.strftime("%A"),
+        "pickupMonthDayText": f"{day:%B} {day.day}",
         "holidayText": _holiday_text(pickup),
     }
 
@@ -217,6 +219,11 @@ def format_widget_state(
     )
     local_now = now.astimezone(zone)
     expiry = _aware_local_datetime(pickup.actual_date, time(9, 0), zone)
+    days_until = (pickup.actual_date - local_now.date()).days
+    if days_until == 0:
+        payload["pickupRelativeText"] = "Today"
+    elif days_until == 1:
+        payload["pickupRelativeText"] = "Tomorrow"
     if activation <= local_now < expiry:
         payload["status"] = (
             "completed" if completed_pickup_id == pickup.pickup_id else "active"

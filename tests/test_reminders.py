@@ -89,6 +89,9 @@ class WidgetStateTests(unittest.TestCase):
             "status": "active", "recycling": True, "pickupId": "2026-04-08",
             "nextPickupText": "Next trash and recycling pickup is Wednesday, April 8",
             "pickupDateText": "Wednesday, April 8",
+            "pickupWeekdayText": "Wednesday",
+            "pickupMonthDayText": "April 8",
+            "pickupRelativeText": "Tomorrow",
             "holidayText": "Pickup is 2 days late because of Spring Holiday",
         })
 
@@ -127,6 +130,17 @@ class WidgetStateTests(unittest.TestCase):
         done = format_widget_state(self.pickup, completed_pickup_id="2026-04-08", **args)
         self.assertEqual(stale["status"], "active")
         self.assertEqual(done["status"], "completed")
+
+    def test_relative_text_uses_seattle_midnight_and_keeps_the_actual_date(self):
+        args = dict(timezone=self.zone, tier="free")
+        earlier = format_widget_state(self.pickup, now=datetime(2026, 4, 6, 8, tzinfo=self.zone), **args)
+        before_midnight = format_widget_state(self.pickup, now=datetime(2026, 4, 7, 23, 59, tzinfo=self.zone), **args)
+        midnight = format_widget_state(self.pickup, now=datetime(2026, 4, 8, tzinfo=self.zone), **args)
+        self.assertNotIn("pickupRelativeText", earlier)
+        self.assertEqual(before_midnight["pickupRelativeText"], "Tomorrow")
+        self.assertEqual(midnight["pickupRelativeText"], "Today")
+        for state in (earlier, before_midnight, midnight):
+            self.assertEqual(state["pickupDateText"], "Wednesday, April 8")
 
     def test_paid_custom_window_controls_active_transition(self):
         args = dict(timezone=self.zone, tier="paid", custom_time="18:30", days_before=3)

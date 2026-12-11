@@ -3,105 +3,93 @@ from pathlib import Path
 import unittest
 
 
-DOCUMENT = Path("skill-package/dataStorePackages/waste-reminder/documents/document.json")
+PACKAGE = Path("skill-package/dataStorePackages/waste-reminder")
+
+
+def luminance(color):
+    channels = [int(color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    return sum(value * weight for value, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+
+
+def contrast(foreground, background):
+    dark, light = sorted((luminance(foreground), luminance(background)))
+    return (light + 0.05) / (dark + 0.05)
 
 
 class WidgetLayoutTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.document = json.loads(DOCUMENT.read_text())
+        cls.document = json.loads((PACKAGE / "documents/document.json").read_text())
         cls.root = cls.document["mainTemplate"]["items"][0]
-        cls.header, cls.divider, cls.body = cls.root["item"]["items"]
-        cls.components = cls.body["items"]
-        cls.text_nodes = [component for component in cls.components if component["type"] == "Text"]
+        cls.header, cls.accent, cls.body, cls.footer = cls.root["item"]["items"]
+        cls.text = {item["id"]: item for item in cls.body["items"]}
+        cls.buttons = {item["id"]: item for item in cls.footer["items"]}
 
-    def test_idle_layout_emphasizes_scope_and_formatted_date(self):
-        heading = next(node for node in self.text_nodes if "Next trash and recycling pickup" in node["text"])
-        date = next(node for node in self.text_nodes if node["text"] == "${reminder.pickupDateText || reminder.nextPickupText}")
+    def test_pickup_date_remains_available_in_relative_and_legacy_views(self):
+        self.assertIn("Next trash and recycling pickup", self.text["pickupScope"]["text"])
+        heading = self.text["pickupDay"]
+        self.assertIn("pickupRelativeText || reminder.pickupWeekdayText", heading["text"])
+        self.assertIn("pickupDateText || reminder.nextPickupText", heading["text"])
+        detail = self.text["pickupCalendarDate"]
+        self.assertIn("pickupRelativeText ? reminder.pickupDateText", detail["text"])
+        self.assertIn("pickupMonthDayText", detail["text"])
 
-        self.assertEqual(heading["fontSize"], "6vw")
-        self.assertEqual(heading["maxLines"], 2)
-        self.assertEqual(date["fontSize"], "${reminder.pickupDateText ? '12vw' : '8vw'}")
-        self.assertEqual(date["maxLines"], "${reminder.pickupDateText ? 2 : 4}")
-        self.assertIn("reminder.recycling", heading["text"])
-        self.assertIn("reminder.pickupDateText", heading["display"])
-        self.assertIn("reminder.nextPickupText", date["display"])
-        self.assertEqual(self.divider["height"], "1dp")
-        self.assertEqual(self.root["item"]["justifyContent"], "start")
-        self.assertEqual(self.body["grow"], 1)
-        self.assertLessEqual(int(date["spacing"].removesuffix("dp")), 4)
-        self.assertEqual(self.root["backgroundColor"], "${status == 'active' ? '#7A1F12' : '#24332F'}")
+    def test_setup_action_does_not_replace_the_no_pickup_state(self):
+        setup = next(binding for binding in self.root["bind"] if binding["name"] == "setup")
+        self.assertIn("reminder.addressConfigured == false", setup["value"])
+        self.assertIn("!setup", self.text["emptyTitle"]["display"])
+        address = self.buttons["setAddress"]
+        self.assertIn("&& setup", address["display"])
+        self.assertEqual(address["onPress"][0]["arguments"], ["waste-reminder:settings"])
 
-    def test_empty_state_distinguishes_missing_address_and_legacy_payload(self):
-        no_pickup = next(node for node in self.text_nodes if node["text"] == "No upcoming pickup")
-        set_address = next(node for node in self.components if node.get("accessibilityLabel") == "Set collection address")
+    def test_gear_is_available_and_touch_targets_are_large(self):
+        gear = next(item for item in self.header["items"] if item.get("accessibilityLabel") == "Settings")
+        self.assertNotIn("display", gear)
+        self.assertEqual(gear["onPress"][0]["flags"]["interactionMode"], "STANDARD")
+        self.assertEqual(gear["onPress"][0]["arguments"], ["waste-reminder:settings"])
+        self.assertEqual(gear["accessibilityHint"], "Open Garbage Day settings")
+        self.assertGreaterEqual(int(gear["width"].removesuffix("dp")), 48)
+        for item in [gear, *self.buttons.values()]:
+            self.assertEqual(item["role"], "button")
+            self.assertGreaterEqual(int(item["height"].removesuffix("dp")), 48)
 
-        self.assertIn("!(reminder.addressConfigured == false)", no_pickup["display"])
-        self.assertIn("addressConfigured == false", set_address["display"])
-        self.assertGreaterEqual(int(no_pickup["fontSize"].removesuffix("vw")), 8)
-        command, = set_address["onPress"]
-        self.assertEqual(command["arguments"], ["waste-reminder:settings"])
-        self.assertGreaterEqual(int(set_address["height"].removesuffix("dp")), 48)
-
-    def test_cog_remains_an_accessible_settings_control(self):
-        settings = next(node for node in self.header["items"] if node.get("accessibilityLabel") == "Settings")
-        command, = settings["onPress"]
-
-        self.assertEqual(settings["role"], "button")
-        self.assertGreaterEqual(int(settings["width"].removesuffix("dp")), 44)
-        self.assertGreaterEqual(int(settings["height"].removesuffix("dp")), 44)
-        self.assertEqual(settings["display"], "${status == 'active' ? 'none' : 'normal'}")
-        self.assertEqual(command["arguments"], ["waste-reminder:settings"])
-        self.assertEqual(command["flags"]["interactionMode"], "STANDARD")
-        icon = settings["item"]["item"]["item"]
-        self.assertEqual(icon["type"], "VectorGraphic")
-        self.assertEqual(self.document["graphics"][icon["source"]]["type"], "AVG")
-
-    def test_manifest_version_is_1_4_2(self):
-        manifest = json.loads(Path("skill-package/dataStorePackages/waste-reminder/manifest.json").read_text())
-
-        self.assertEqual(manifest["manifest"]["version"], "1.4.2")
+    def test_manifest_and_widget_use_garbage_day_branding(self):
+        manifest = json.loads((PACKAGE / "manifest.json").read_text())
+        self.assertEqual(manifest["manifest"]["id"], "waste-reminder")
+        self.assertEqual(manifest["manifest"]["version"], "1.5.0")
         metadata = manifest["publishingInformation"]["locales"]["en-US"][0]["metadata"]
         self.assertEqual(metadata["name"], "Garbage Day")
-        self.assertIn("Garbage Day", metadata["description"])
-
-    def test_widget_uses_garbage_day_branding(self):
         self.assertEqual(self.header["items"][0]["text"], "Garbage Day")
-        settings = next(node for node in self.header["items"] if node.get("accessibilityLabel") == "Settings")
-        self.assertEqual(settings["accessibilityHint"], "Open Garbage Day settings")
 
-    def test_holiday_explanation_remains_visible_for_any_status(self):
-        holiday = next(node for node in self.text_nodes if node.get("text") == "${reminder.holidayText}")
-
+    def test_holiday_message_is_rendered_with_or_without_an_active_alert(self):
+        holiday = self.text["holidayMessage"]
+        self.assertEqual(holiday["text"], "${reminder.holidayText}")
         self.assertIn("reminder.holidayText", holiday["display"])
-        self.assertIn("status == 'active'", holiday["color"])
-        self.assertEqual(holiday["fontSize"], "${status == 'active' ? '4.5vw' : '6vw'}")
-        self.assertEqual(holiday["maxLines"], "${status == 'active' ? 2 : 3}")
+        self.assertNotIn("active", holiday["display"])
+        self.assertGreaterEqual(holiday["maxLines"], 3)
 
-    def test_active_alert_and_inline_completion_fast_path_are_preserved(self):
-        active_title = next(node for node in self.text_nodes if "Take out the trash" in node["text"])
-        button = next(component for component in self.components if component["type"] == "TouchWrapper" and component.get("accessibilityLabel") == "Mark done")
+    def test_active_reminder_and_immediate_completion_contract(self):
+        self.assertIn("Take out the trash and recycling", self.text["turnTitle"]["text"])
+        button = self.buttons["completePickup"]
         command, = button["onPress"]
-        status = next(value for value in self.root["bind"] if value["name"] == "status")
-
-        self.assertEqual(active_title["fontSize"], "${reminder.holidayText || reminder.choreName ? '10vw' : '12vw'}")
-        self.assertEqual(active_title["maxLines"], 3)
-        self.assertEqual(active_title["color"], "#FFFFFF")
-        self.assertIn("reminder.recycling", active_title["text"])
-        self.assertIn("status == 'active' && reminder.pickupId", button["display"])
-        self.assertGreaterEqual(int(button["height"].removesuffix("dp")), 48)
+        self.assertIn("active && reminder.pickupId", button["display"])
         self.assertEqual(command["arguments"], ["waste-reminder:complete", "${reminder.pickupId}"])
         self.assertEqual(command["flags"]["interactionMode"], "INLINE")
+        status = next(item for item in self.root["bind"] if item["name"] == "status")
         self.assertIn("completedPickupId == reminder.pickupId", status["value"])
-        self.assertIn("status == 'completed'", next(node for node in self.text_nodes if node["text"] == "Done")["display"])
-        self.assertIn("status == 'expired'", next(node for node in self.text_nodes if node["text"] == "Reminder expired")["display"])
+        self.assertEqual(self.text["completionTitle"]["text"], "Done")
+        for operation in ("Speak", "AutoPage", "AnimateItem"):
+            self.assertNotIn(operation, json.dumps(self.document))
 
-    def test_widget_stays_static(self):
-        serialized = json.dumps(self.document)
-
-        self.assertNotIn("Speak", serialized)
-        self.assertNotIn("AutoPage", serialized)
-        self.assertNotIn("Rotate", serialized)
+    def test_primary_and_holiday_text_have_widget_contrast(self):
+        for surface in ("#142620", "#90261B"):
+            self.assertIn(surface, self.root["backgroundColor"])
+            self.assertGreaterEqual(contrast(self.text["turnTitle"]["color"], surface), 4.5)
+            self.assertGreaterEqual(contrast(self.text["holidayMessage"]["color"], surface), 4.5)
+        for button in self.buttons.values():
+            frame = button["item"]
+            self.assertGreaterEqual(contrast(frame["item"]["color"], frame["backgroundColor"]), 4.5)
 
 
 if __name__ == "__main__":
