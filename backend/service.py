@@ -78,11 +78,13 @@ def calendar_fields(schedule, now, previous_rows=()):
             if pickup.holiday_name:
                 row["holidayName"] = pickup.holiday_name
         rows_by_date[row["date"]] = row
-    today = now.astimezone(ZONE).date()
+    local = now.astimezone(ZONE)
+    today = local.date()
+    upcoming_from = today + timedelta(days=int(local.time() >= time(9)))
     earliest_history = today - timedelta(days=35)
     for old in previous_rows:
         old_date = date.fromisoformat(old["date"])
-        if earliest_history <= old_date < today:
+        if earliest_history <= old_date < upcoming_from:
             rows_by_date.setdefault(old_date.isoformat(), {
                 "date": old_date.isoformat(), "garbage": bool(old.get("garbage", True)),
                 "recycling": bool(old.get("recycling", False)),

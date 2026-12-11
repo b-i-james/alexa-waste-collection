@@ -96,12 +96,14 @@ class ServiceTests(unittest.TestCase):
         ))
         old_rows = [
             {"date": "2026-12-03", "recycling": True},
+            {"date": "2026-12-09", "garbage": False, "foodYard": True},
             {"date": "2026-10-01", "garbage": True},
             {"date": "2026-12-24", "garbage": True},
         ]
         result = service.calendar_fields(schedule, ACTIVE, old_rows)
         self.assertEqual(result["pickups"], [
             {"date": "2026-12-03", "garbage": True, "recycling": True, "foodYard": False},
+            {"date": "2026-12-09", "garbage": False, "recycling": False, "foodYard": True},
             {"date": "2026-12-17", "garbage": True, "recycling": False, "foodYard": True},
         ])
 
