@@ -103,6 +103,12 @@ class StoreTests(unittest.TestCase):
         with self.assertRaises(ServiceError):
             self.store.put({"userId": "a", "revision": 0}, {"userId": "a"})
 
+    def test_scan_cursor_uses_escaped_dynamodb_attribute(self):
+        list(self.store.users("delivery", lambda: True))
+        checkpoint = next(call for call in self.table.calls if ":cursor" in call.get("ExpressionAttributeValues", {}))
+        self.assertEqual(checkpoint["UpdateExpression"], "SET #cursor = :cursor")
+        self.assertEqual(checkpoint["ExpressionAttributeNames"], {"#cursor": "cursor"})
+
     def test_lease_blocks_overlapping_refreshes(self):
         self.assertTrue(self.store.acquire_tick(100))
         self.assertFalse(self.store.acquire_tick(154))
@@ -176,7 +182,7 @@ class StoreTests(unittest.TestCase):
             return result
         with patch.object(self.table, "scan", side_effect=scan):
             self.assertEqual(list(self.store.users("delivery", lambda: True, lambda _: False)), [])
-        checkpoints = [call for call in self.table.calls if call.get("UpdateExpression") == "SET cursor = :cursor"]
+        checkpoints = [call for call in self.table.calls if call.get("UpdateExpression") == "SET #cursor = :cursor"]
         self.assertEqual(len(checkpoints), 20)
 
     def test_tick_leases_are_independent(self):

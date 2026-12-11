@@ -51,11 +51,17 @@ class DynamoStore:
         return True
 
     def try_acquire_delivery(self, user_id: str) -> str | None:
+        return self._try_acquire_household_lease("delivery", user_id)
+
+    def try_acquire_provider(self, user_id: str) -> str | None:
+        return self._try_acquire_household_lease("provider", user_id)
+
+    def _try_acquire_household_lease(self, kind: str, user_id: str) -> str | None:
         now = time.time()
         token = str(uuid.uuid4())
         try:
             self.table.update_item(
-                Key={"userId": f"delivery-lease#{user_id}"},
+                Key={"userId": f"{kind}-lease#{user_id}"},
                 UpdateExpression="SET leaseUntil = :lease, leaseToken = :token",
                 ConditionExpression="attribute_not_exists(leaseUntil) OR leaseUntil <= :now",
                 ExpressionAttributeValues={":lease": math.ceil(now) + 55, ":now": int(now), ":token": token},
@@ -67,9 +73,15 @@ class DynamoStore:
         return token
 
     def release_delivery(self, user_id: str, token: str) -> None:
+        self._release_household_lease("delivery", user_id, token)
+
+    def release_provider(self, user_id: str, token: str) -> None:
+        self._release_household_lease("provider", user_id, token)
+
+    def _release_household_lease(self, kind: str, user_id: str, token: str) -> None:
         try:
             self.table.update_item(
-                Key={"userId": f"delivery-lease#{user_id}"},
+                Key={"userId": f"{kind}-lease#{user_id}"},
                 UpdateExpression="SET leaseUntil = :released REMOVE leaseToken",
                 ConditionExpression="leaseToken = :token",
                 ExpressionAttributeValues={":released": 0, ":token": token},
@@ -85,7 +97,8 @@ class DynamoStore:
 
         def checkpoint(key):
             self.table.update_item(
-                Key={"userId": cursor_id}, UpdateExpression="SET cursor = :cursor",
+                Key={"userId": cursor_id}, UpdateExpression="SET #cursor = :cursor",
+                ExpressionAttributeNames={"#cursor": "cursor"},
                 ExpressionAttributeValues={":cursor": key or {}},
             )
 

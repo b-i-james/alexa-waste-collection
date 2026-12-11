@@ -162,14 +162,17 @@ class WasteService:
         self.provider_cipher = provider_cipher
         self.request_user = None
         self.request_time = None
+        self.request_settings_generation = None
 
-    def change(self, user_id, transform):
+    def change(self, user_id, transform, *, settings_generation=None):
         for _ in range(3):
             current = self.store.get(user_id)
             if inactive(current):
                 return False
             if self.request_user == user_id and not self._request_allowed(current, self.request_time):
                 return False
+            if settings_generation is not None and current.get("settingsGeneration", 0) != settings_generation:
+                raise ValueError("Settings were cleared. Please try again.")
             updated = transform(current)
             if updated == current:
                 return False
@@ -192,8 +195,12 @@ class WasteService:
         clear_display = event_time is None
         event_time = event_time or datetime.now(timezone.utc).isoformat()
         event_at = self.lifecycle_time(event_time)
+        provider_lease = self.store.try_acquire_provider(user_id)
+        if not provider_lease:
+            raise LifecycleBusy("A provider update is in progress. Please retry deletion.")
         lease = self.store.try_acquire_delivery(user_id)
         if not lease:
+            self.store.release_provider(user_id, provider_lease)
             raise LifecycleBusy("A widget update is in progress. Please retry deletion.")
         try:
             for _ in range(3):
@@ -230,6 +237,7 @@ class WasteService:
             return False
         finally:
             self.store.release_delivery(user_id, lease)
+            self.store.release_provider(user_id, provider_lease)
 
     def _drain_echo_cleanup_locked(self, user_id, now):
         current = self.store.get(user_id)
@@ -307,8 +315,12 @@ class WasteService:
             raise RuntimeError("Could not save the Alexa lifecycle event.") from None
 
     def _lifecycle_update(self, user_id, event_at, event_time, *, enabled):
+        provider_lease = self.store.try_acquire_provider(user_id)
+        if not provider_lease:
+            raise LifecycleBusy("A provider update is in progress. Please retry.")
         lease = self.store.try_acquire_delivery(user_id)
         if not lease:
+            self.store.release_provider(user_id, provider_lease)
             raise LifecycleBusy("A widget update is in progress. Please retry.")
         try:
             for _ in range(3):
@@ -330,6 +342,7 @@ class WasteService:
             raise RuntimeError("The household changed during lifecycle update. Please retry.")
         finally:
             self.store.release_delivery(user_id, lease)
+            self.store.release_provider(user_id, provider_lease)
 
     def _request_allowed(self, current, request_time):
         if inactive(current):
@@ -347,7 +360,14 @@ class WasteService:
 
     def authorize_request(self, user_id, request_time):
         self.request_user, self.request_time = user_id, request_time
-        return self.accepts_request(user_id, request_time)
+        current = self.store.get(user_id)
+        self.request_settings_generation = current.get("settingsGeneration", 0)
+        return self._request_allowed(current, request_time)
+
+    def settings_generation(self, user_id):
+        if self.request_user == user_id:
+            return self.request_settings_generation
+        return self.store.get(user_id).get("settingsGeneration", 0)
 
     def register(self, user_id, device_id, installed):
         def update(current):
@@ -413,8 +433,9 @@ class WasteService:
     def save_address(self, user_id, address, now):
         if not isinstance(address, str) or not 5 <= len(address.strip()) <= 160:
             raise ValueError("Enter a Seattle street address.")
+        generation = self.settings_generation(user_id)
         schedule = self.lookup(address=address.strip())
-        self.save_schedule(user_id, schedule, now)
+        self.save_schedule(user_id, schedule, now, settings_generation=generation)
 
     def provider_available(self, provider):
         if provider["module"] in {"seattle_gov", "manual"}:
@@ -442,9 +463,10 @@ class WasteService:
                 draft = us_setup.select(current, step, choice, self.provider_available)
             return record | {"setupByDevice": drafts | {device_id: draft}}
 
-        self.change(user_id, update)
+        self.change(user_id, update, settings_generation=self.settings_generation(user_id))
 
     def save_setup(self, user_id, device_id, provider_id, components, now, *, alexa_address=None):
+        generation = self.settings_generation(user_id)
         record = self.store.get(user_id)
         current = record.get("setupByDevice", {}).get(device_id, {})
         provider = us_setup.provider_by_id(provider_id)
@@ -454,7 +476,7 @@ class WasteService:
         if provider_id == us_setup.MANUAL_ID:
             values = us_setup.read_inputs(provider, components)
             timezone = us_setup.timezone(provider, values)
-            self.save_manual_setup(user_id, device_id, us_setup.manual_rules(values), timezone, now)
+            self.save_manual_setup(user_id, device_id, us_setup.manual_rules(values), timezone, now, settings_generation=generation)
             return
         if provider["module"] == "seattle_gov":
             values = us_setup.read_inputs(provider, components) if alexa_address is None else {"address": alexa_address}
@@ -471,9 +493,9 @@ class WasteService:
                 "providerId": provider_id, "timezone": timezone,
                 "providerConfig": self.provider_cipher.encrypt(user_id, provider_id, values),
             }
-        self.save_schedule(user_id, schedule, now, config=config, setup=(device_id, provider_id))
+        self.save_schedule(user_id, schedule, now, config=config, setup=(device_id, provider_id), settings_generation=generation)
 
-    def save_manual_setup(self, user_id, device_id, values, timezone, now):
+    def save_manual_setup(self, user_id, device_id, values, timezone, now, *, settings_generation=None):
         local = now.astimezone(ZoneInfo(timezone)).date()
         rules = manual_schedule.normalize(values, local)
         if not any(pickup.date >= local for pickup in manual_schedule.get_collections(rules, local).pickups):
@@ -492,9 +514,9 @@ class WasteService:
                 "completedBy": {key: value for key, value in complete.items() if key not in reset},
             }
 
-        self.change(user_id, update)
+        self.change(user_id, update, settings_generation=settings_generation)
 
-    def save_schedule(self, user_id, schedule, now, *, config=None, setup=None):
+    def save_schedule(self, user_id, schedule, now, *, config=None, setup=None, settings_generation=None):
         if not schedule.pickups:
             raise ValueError("No collection schedule was found.")
         config = config or {}
@@ -525,9 +547,10 @@ class WasteService:
                     reset["sharedManualDevice"] = ""
             return current | {"profile": kept | config | merged_calendar} | reset
 
-        self.change(user_id, update)
+        self.change(user_id, update, settings_generation=settings_generation)
 
     def save_preferences(self, user_id, alert_time, days_before, roster, now):
+        generation = self.settings_generation(user_id)
         valid_time = isinstance(alert_time, str) and len(alert_time) == 5
         if not valid_time or days_before not in ("1", "2", "3"):
             raise ValueError("Use a 24-hour time (HH:MM) and 1, 2, or 3 days.")
@@ -555,7 +578,7 @@ class WasteService:
                 "choreNames": names, "choreAnchor": anchor,
             }}
 
-        self.change(user_id, update)
+        self.change(user_id, update, settings_generation=generation)
 
     def clear_settings(self, user_id, device_id=None, now=None):
         def update(current):
@@ -566,6 +589,7 @@ class WasteService:
                 shared = current.get("sharedManualDevice")
                 drafts = current.get("setupByDevice", {})
                 return current | {
+                    "settingsGeneration": current.get("settingsGeneration", 0) + 1,
                     "manualByDevice": {key: value for key, value in manual.items() if key != device_id},
                     "completedBy": {key: value for key, value in complete.items() if key != device_id},
                     "setupByDevice": {key: value for key, value in drafts.items() if key != device_id},
@@ -574,7 +598,8 @@ class WasteService:
             keep = ("userId", "revision", "devices", "paidUntil", "purchaseAvailable")
             if local_only:
                 keep += ("manualByDevice", "sharedManualDevice")
-            return {key: current[key] for key in keep if key in current}
+            return {key: current[key] for key in keep if key in current} | {
+                "settingsGeneration": current.get("settingsGeneration", 0) + 1}
 
         self.change(user_id, update)
 
@@ -664,6 +689,16 @@ class WasteService:
         return not attempted or now - datetime.fromisoformat(attempted) >= timedelta(hours=1)
 
     def _refresh_provider(self, current, now):
+        user_id = current["userId"]
+        provider_lease = self.store.try_acquire_provider(user_id)
+        if not provider_lease:
+            return
+        try:
+            self._refresh_provider_locked(current, now)
+        finally:
+            self.store.release_provider(user_id, provider_lease)
+
+    def _refresh_provider_locked(self, current, now):
         user_id = current["userId"]
         identity_fields = ("premCode", "providerId", "providerConfig", "timezone")
         identity = tuple(current.get("profile", {}).get(key) for key in identity_fields)
@@ -779,6 +814,8 @@ class WasteService:
                 batches[serialized].append(device_id)
         for payload, devices in batches.items():
             for start in range(0, len(devices), 20):
+                if inactive(self.store.get(current["userId"])):
+                    return
                 try:
                     successful = self.send_state(devices[start:start + 20], json.loads(payload))
                 except (OSError, ValueError, KeyError):

@@ -30,6 +30,12 @@ class FakeStore:
         self.user = deepcopy(new | {"revision": old["revision"] + 1})
         return True
 
+    def try_acquire_provider(self, user_id):
+        return None if getattr(self, "provider_locked", False) else "provider-lease"
+
+    def release_provider(self, user_id, token):
+        assert token == "provider-lease"
+
     def acquire_tick(self, _now, phase="delivery"):
         return True
 
@@ -65,6 +71,29 @@ class ServiceTests(unittest.TestCase):
         })
         self.send = Mock(return_value={FIRST, SECOND})
         self.app = service.WasteService(self.store, self.send)
+
+    def test_clear_fences_inflight_address_and_preferences(self):
+        stale = service.WasteService(self.store, self.send)
+        self.assertTrue(stale.authorize_request(USER, "2026-12-09T18:00:00Z"))
+        self.app.clear_settings(USER)
+        schedule = SimpleNamespace(pickups=(service.seattle.Pickup(service.date(2026, 12, 10), True, False),))
+        stale.lookup = Mock(return_value=schedule)
+        with self.assertRaisesRegex(ValueError, "Settings were cleared"):
+            stale.save_address(USER, "123 Main Street", ACTIVE)
+        with self.assertRaisesRegex(ValueError, "Settings were cleared"):
+            stale.save_preferences(USER, "08:00", "2", "Jo", ACTIVE)
+        self.assertNotIn("profile", self.store.user)
+        self.assertEqual(self.store.user["settingsGeneration"], 1)
+
+    def test_clear_during_lookup_fences_direct_save(self):
+        schedule = SimpleNamespace(pickups=(service.seattle.Pickup(service.date(2026, 12, 10), True, False),))
+        def lookup(**kwargs):
+            self.app.clear_settings(USER)
+            return schedule
+        self.app.lookup = lookup
+        with self.assertRaisesRegex(ValueError, "Settings were cleared"):
+            self.app.save_address(USER, "123 Main Street", ACTIVE)
+        self.assertNotIn("profile", self.store.user)
 
     def test_no_entitlement_means_free_even_with_saved_premium_settings(self):
         before_free = datetime.fromisoformat("2026-12-09T08:50:00-08:00")

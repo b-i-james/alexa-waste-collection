@@ -35,6 +35,12 @@ class Store:
     def release_delivery(self, user_id, lease):
         self.locked = False
 
+    def try_acquire_provider(self, user_id):
+        return None if getattr(self, "provider_locked", False) else "provider-lease"
+
+    def release_provider(self, user_id, token):
+        assert token == "provider-lease"
+
     def acquire_tick(self, now, phase="delivery"):
         return True
 
@@ -92,6 +98,16 @@ class LifecycleTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.app.erase_household('alice')
         self.assertIn('profile', self.store.get('alice'))
+
+    def test_provider_activity_blocks_explicit_erase_and_defers_disable(self):
+        self.store.provider_locked = True
+        with self.assertRaisesRegex(RuntimeError, "provider update"):
+            self.app.erase_household("alice")
+        self.app.skill_disabled("alice", "NOT_PERSISTED", "2026-12-11T00:00:00Z")
+        self.assertIn("pendingLifecycle", self.store.get("alice"))
+        self.store.provider_locked = False
+        self.app.tick(datetime(2026, 12, 11, 2, tzinfo=timezone.utc))
+        self.assertTrue(self.store.get("alice")["erased"])
 
     def test_disable_is_saved_during_delivery_then_erased_by_scheduler(self):
         self.store.locked = True
