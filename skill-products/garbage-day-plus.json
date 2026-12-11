@@ -1,0 +1,53 @@
+{
+  "version": "1.0",
+  "type": "SUBSCRIPTION",
+  "referenceName": "garbage_day_plus",
+  "subscriptionInformation": {
+    "subscriptionPaymentFrequency": "YEARLY",
+    "subscriptionTrialPeriodDays": 0
+  },
+  "publishingInformation": {
+    "locales": {
+      "en-US": {
+        "name": "Garbage Day Plus",
+        "smallIconUri": "https://b-i-james.github.io/alexa-waste-collection/store-assets/skill-icon-108.png",
+        "largeIconUri": "https://b-i-james.github.io/alexa-waste-collection/store-assets/skill-icon-512.png",
+        "summary": "Sync across Echo Shows, choose reminder times, and rotate household chores.",
+        "description": "Choose when Garbage Day reminders appear, sync manual schedules and Done status across compatible Echo Shows on one Alexa account, and assign the weekly chore in rotation.",
+        "examplePhrases": [
+          "Alexa, ask Garbage Day to buy Garbage Day Plus"
+        ],
+        "keywords": [
+          "garbage",
+          "recycling",
+          "reminders"
+        ],
+        "customProductPrompts": {
+          "purchasePromptDescription": "{PREMIUM_CONTENT_TITLE} lets you choose reminder times, rotate chores, and sync across your Echo Shows.",
+          "boughtCardDescription": "Open Garbage Day settings to choose reminder times, rotate chores, and view sync with {PREMIUM_CONTENT_TITLE}."
+        }
+      }
+    },
+    "distributionCountries": ["US"],
+    "pricing": {
+      "amazon.com": {
+        "defaultPriceListing": {
+          "price": 4.99,
+          "currency": "USD"
+        }
+      }
+    },
+    "taxInformation": {
+      "category": "SOFTWARE"
+    }
+  },
+  "privacyAndCompliance": {
+    "locales": {
+      "en-US": {
+        "privacyPolicyUrl": "https://b-i-james.github.io/alexa-waste-collection/privacy/"
+      }
+    }
+  },
+  "testingInstructions": "On a compatible Echo Show, open Garbage Day and tap the gear. Select the locked Done sync feature to start the Amazon test purchase. Alternatively, ask Garbage Day to buy Garbage Day Plus. After consenting, confirm that Done sync and custom reminder timing are available. Ask Garbage Day to cancel or refund Garbage Day Plus to check Amazon handoff.",
+  "purchasableState": "PURCHASABLE"
+}
