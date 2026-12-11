@@ -259,6 +259,7 @@
                   "height": "${compact ? '34dp' : '44dp'}",
                   "shrink": 0,
                   "direction": "row",
+                  "justifyContent": "spaceAround",
                   "alignItems": "center",
                   "spacing": "8dp",
                   "display": "${hasBinArt ? 'normal' : 'none'}",

@@ -144,6 +144,7 @@ class WidgetLayoutTests(unittest.TestCase):
         row = next(item for item in self.body["items"] if item.get("id") == "binStageIcons")
         images = {item["id"]: item for item in row["items"]}
         self.assertEqual(set(images), {"trashBinStage", "recyclingBinStage", "foodYardBinStage"})
+        self.assertEqual(row["justifyContent"], "spaceAround")
         base = "https://raw.githubusercontent.com/b-i-james/alexa-waste-collection/d505e71c1e0449feb5c682724a36f60e5655436d/assets/bins/"
         for key, filename in (("trash", "trash"), ("recycling", "recycling"), ("foodYard", "foodYard")):
             image = images[f"{key}BinStage"]
