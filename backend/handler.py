@@ -101,6 +101,7 @@ def refresh_entitlement(app, system, user_id, now):
 
 def settings_event(app, request, system, user_id, device_id, now):
     notice = ""
+    address_issue = ""
     alert_only = False
     if request["type"] in {"LaunchRequest", "IntentRequest"}:
         alert_only = request.get("intent", {}).get("name") == "ShowReminderIntent"
@@ -129,6 +130,8 @@ def settings_event(app, request, system, user_id, device_id, now):
             elif command == "settings:done" and len(values) == 2:
                 app.complete_and_publish(user_id, device_id, values[0], now)
                 alert_only = values[1] is True
+        except settings.DeviceAddressIssue as error:
+            address_issue = error.issue
         except ValueError as error:
             notice = str(error)
         except (OSError, seattle.SeattleProviderError):
@@ -138,7 +141,7 @@ def settings_event(app, request, system, user_id, device_id, now):
     data = app.settings(user_id, device_id, now, notice)
     if alert_only and data["status"] != "active":
         return silent(request["type"])
-    return settings.render(data | {"alertOnly": alert_only})
+    return settings.render(data | {"alertOnly": alert_only, "addressIssue": address_issue})
 
 
 def lambda_handler(event, _context):

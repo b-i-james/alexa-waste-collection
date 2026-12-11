@@ -160,15 +160,18 @@ def _idle_payload(pickup: Pickup | None = None) -> dict:
             "recycling": False,
             "pickupId": None,
             "nextPickupText": None,
+            "pickupDateText": None,
             "holidayText": None,
         }
     day = pickup.actual_date
+    date_text = f"{day:%A, %B} {day.day}"
     waste = "trash and recycling" if pickup.recycling else "trash"
     return {
         "status": "idle",
         "recycling": pickup.recycling,
         "pickupId": pickup.pickup_id,
-        "nextPickupText": f"Next {waste} pickup is {day:%A, %B} {day.day}",
+        "nextPickupText": f"Next {waste} pickup is {date_text}",
+        "pickupDateText": date_text,
         "holidayText": _holiday_text(pickup),
     }
 

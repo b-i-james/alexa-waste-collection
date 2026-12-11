@@ -1,180 +1,300 @@
 {
   "type": "APL",
   "version": "1.9",
-  "extensions": [{"name": "DataStore", "uri": "alexaext:datastore:10"}],
+  "extensions": [
+    {
+      "name": "DataStore",
+      "uri": "alexaext:datastore:10"
+    }
+  ],
   "settings": {
     "DataStore": {
-      "dataBindings": [{
-        "namespace": "WastePickup",
-        "key": "state",
-        "dataBindingName": "reminder",
-        "dataType": "OBJECT"
-      }]
+      "dataBindings": [
+        {
+          "namespace": "WastePickup",
+          "key": "state",
+          "dataBindingName": "reminder",
+          "dataType": "OBJECT"
+        }
+      ]
     }
   },
   "mainTemplate": {
-    "items": [{
-      "type": "Frame",
-      "id": "wasteReminder",
-      "bind": [
-        {"name": "completedPickupId", "value": ""},
-        {"name": "status", "value": "${reminder.status == 'active' && reminder.pickupId && completedPickupId == reminder.pickupId ? 'completed' : (reminder.status || 'idle')}"}
-      ],
-      "width": "100%",
-      "height": "100%",
-      "backgroundColor": "${status == 'active' ? '#7A1F12' : '#233647'}",
-      "item": {
-        "type": "Container",
+    "items": [
+      {
+        "type": "Frame",
+        "id": "wasteReminder",
+        "bind": [
+          {
+            "name": "completedPickupId",
+            "value": ""
+          },
+          {
+            "name": "status",
+            "value": "${reminder.status == 'active' && reminder.pickupId && completedPickupId == reminder.pickupId ? 'completed' : (reminder.status || 'idle')}"
+          }
+        ],
         "width": "100%",
         "height": "100%",
-        "padding": "4vw",
-        "justifyContent": "spaceAround",
-        "items": [
-          {
-            "type": "Container",
-            "direction": "row",
-            "width": "100%",
-            "height": "${status == 'active' ? 'auto' : '48dp'}",
-            "alignItems": "center",
-            "items": [
-              {
-                "type": "Text",
-                "text": "Waste collection",
-                "fontSize": "4vw",
-                "fontWeight": "500",
-                "color": "#E5EDEF",
-                "grow": 1
-              },
-              {
-                "type": "TouchWrapper",
-                "display": "${status == 'active' ? 'none' : 'normal'}",
-                "accessibilityLabel": "Settings",
-                "accessibilityHint": "Open waste collection settings",
-                "role": "button",
-                "width": "80dp",
-                "height": "48dp",
-                "onPress": [{
-                  "type": "SendEvent",
-                  "arguments": ["waste-reminder:settings"],
-                  "flags": {"interactionMode": "STANDARD"}
-                }],
-                "item": {
-                  "type": "Frame",
-                  "width": "100%",
-                  "height": "100%",
-                  "borderWidth": "1dp",
-                  "borderColor": "#E5EDEF",
-                  "borderRadius": "8dp",
+        "backgroundColor": "${status == 'active' ? '#7A1F12' : '#24332F'}",
+        "item": {
+          "type": "Container",
+          "width": "100%",
+          "height": "100%",
+          "padding": "4vw",
+          "justifyContent": "spaceAround",
+          "items": [
+            {
+              "type": "Container",
+              "direction": "row",
+              "width": "100%",
+              "height": "${status == 'active' ? 'auto' : '48dp'}",
+              "alignItems": "center",
+              "items": [
+                {
+                  "type": "Text",
+                  "text": "Waste collection",
+                  "fontSize": "4vw",
+                  "fontWeight": "500",
+                  "color": "#DCE8E2",
+                  "grow": 1
+                },
+                {
+                  "type": "TouchWrapper",
+                  "display": "${status == 'active' ? 'none' : 'normal'}",
+                  "accessibilityLabel": "Settings",
+                  "accessibilityHint": "Open waste collection settings",
+                  "role": "button",
+                  "width": "48dp",
+                  "height": "48dp",
+                  "onPress": [
+                    {
+                      "type": "SendEvent",
+                      "arguments": [
+                        "waste-reminder:settings"
+                      ],
+                      "flags": {
+                        "interactionMode": "STANDARD"
+                      }
+                    }
+                  ],
                   "item": {
-                    "type": "Text",
+                    "type": "Frame",
                     "width": "100%",
                     "height": "100%",
-                    "text": "Settings",
-                    "textAlign": "center",
-                    "textAlignVertical": "center",
-                    "fontSize": "16dp",
-                    "fontWeight": "600",
-                    "color": "#FFFFFF"
+                    "backgroundColor": "#344740",
+                    "borderRadius": "24dp",
+                    "item": {
+                      "type": "Container",
+                      "width": "100%",
+                      "height": "100%",
+                      "alignItems": "center",
+                      "justifyContent": "center",
+                      "item": {
+                        "type": "VectorGraphic",
+                        "source": "SettingsGear",
+                        "width": "24dp",
+                        "height": "24dp"
+                      }
+                    }
                   }
                 }
-              }
-            ]
-          },
-          {
-            "type": "Text",
-            "display": "${status == 'active' ? 'normal' : 'none'}",
-            "text": "${reminder.recycling ? 'Take out the trash and recycling' : 'Take out the trash'}",
-            "fontSize": "9vw",
-            "fontWeight": "700",
-            "color": "#FFFFFF",
-            "maxLines": 2
-          },
-          {
-            "type": "Text",
-            "display": "${(status != 'active' || reminder.holidayText) && reminder.nextPickupText ? 'normal' : 'none'}",
-            "text": "${reminder.nextPickupText}",
-            "fontSize": "6vw",
-            "fontWeight": "600",
-            "color": "#FFFFFF",
-            "maxLines": 2
-          },
-          {
-            "type": "Text",
-            "display": "${status == 'completed' ? 'normal' : 'none'}",
-            "text": "Done",
-            "fontSize": "4vw",
-            "fontWeight": "500",
-            "color": "#E5EDEF"
-          },
-          {
-            "type": "Text",
-            "display": "${status == 'expired' ? 'normal' : 'none'}",
-            "text": "Reminder expired",
-            "fontSize": "4vw",
-            "fontWeight": "500",
-            "color": "#E5EDEF"
-          },
-          {
-            "type": "Text",
-            "display": "${status == 'idle' && !reminder.nextPickupText ? 'normal' : 'none'}",
-            "text": "No upcoming pickup",
-            "fontSize": "6vw",
-            "fontWeight": "600",
-            "color": "#FFFFFF"
-          },
-          {
-            "type": "Text",
-            "display": "${reminder.holidayText ? 'normal' : 'none'}",
-            "text": "${reminder.holidayText}",
-            "fontSize": "4vw",
-            "fontWeight": "600",
-            "color": "${status == 'active' ? '#FFE08A' : '#FFD166'}",
-            "maxLines": 2
-          },
-          {
-            "type": "Text",
-            "display": "${reminder.choreName ? 'normal' : 'none'}",
-            "text": "${'On trash duty: ' + reminder.choreName}",
-            "fontSize": "5vw",
-            "fontWeight": "700",
-            "color": "#FFFFFF",
-            "maxLines": 2
-          },
-          {
-            "type": "TouchWrapper",
-            "display": "${status == 'active' && reminder.pickupId ? 'normal' : 'none'}",
-            "accessibilityLabel": "Mark done",
-            "role": "button",
-            "width": "100%",
-            "height": "48dp",
-            "onPress": [
-              {
-                "type": "SendEvent",
-                "arguments": ["waste-reminder:complete", "${reminder.pickupId}"],
-                "flags": {"interactionMode": "INLINE"}
-              }
-            ],
-            "item": {
+              ]
+            },
+            {
               "type": "Frame",
+              "display": "${status == 'active' ? 'none' : 'normal'}",
               "width": "100%",
-              "height": "100%",
-              "borderRadius": "10dp",
-              "backgroundColor": "#FFFFFF",
+              "height": "1dp",
+              "backgroundColor": "#52645C"
+            },
+            {
+              "type": "Text",
+              "display": "${status != 'active' && reminder.pickupDateText ? 'normal' : 'none'}",
+              "text": "${reminder.recycling ? 'Next trash and recycling pickup' : 'Next trash pickup'}",
+              "fontSize": "5vw",
+              "fontWeight": "600",
+              "color": "#C5D6CD",
+              "maxLines": 1
+            },
+            {
+              "type": "Text",
+              "display": "${status != 'active' && reminder.nextPickupText ? 'normal' : 'none'}",
+              "text": "${reminder.pickupDateText || reminder.nextPickupText}",
+              "fontSize": "7vw",
+              "fontWeight": "700",
+              "color": "#FFFFFF",
+              "maxLines": 2
+            },
+            {
+              "type": "Text",
+              "display": "${status == 'active' ? 'normal' : 'none'}",
+              "text": "${reminder.recycling ? 'Take out the trash and recycling' : 'Take out the trash'}",
+              "fontSize": "9vw",
+              "fontWeight": "700",
+              "color": "#FFFFFF",
+              "maxLines": 2
+            },
+            {
+              "type": "Text",
+              "display": "${status == 'active' && reminder.holidayText && reminder.nextPickupText ? 'normal' : 'none'}",
+              "text": "${reminder.nextPickupText}",
+              "fontSize": "5vw",
+              "fontWeight": "500",
+              "color": "#FFFFFF",
+              "maxLines": 2
+            },
+            {
+              "type": "Text",
+              "display": "${status == 'completed' ? 'normal' : 'none'}",
+              "text": "Done",
+              "fontSize": "4vw",
+              "fontWeight": "500",
+              "color": "#E5EDEF"
+            },
+            {
+              "type": "Text",
+              "display": "${status == 'expired' ? 'normal' : 'none'}",
+              "text": "Reminder expired",
+              "fontSize": "4vw",
+              "fontWeight": "500",
+              "color": "#E5EDEF"
+            },
+            {
+              "type": "Text",
+              "display": "${status == 'idle' && !reminder.nextPickupText && !(reminder.addressConfigured == false) ? 'normal' : 'none'}",
+              "text": "No upcoming pickup",
+              "fontSize": "6vw",
+              "fontWeight": "600",
+              "color": "#FFFFFF",
+              "maxLines": 2
+            },
+            {
+              "type": "Text",
+              "display": "${status == 'idle' && reminder.addressConfigured == false ? 'normal' : 'none'}",
+              "text": "See your Seattle pickup dates",
+              "fontSize": "6vw",
+              "fontWeight": "600",
+              "color": "#FFFFFF",
+              "maxLines": 2
+            },
+            {
+              "type": "TouchWrapper",
+              "display": "${status == 'idle' && reminder.addressConfigured == false ? 'normal' : 'none'}",
+              "accessibilityLabel": "Set collection address",
+              "accessibilityHint": "Open waste collection settings to add an address",
+              "role": "button",
+              "width": "100%",
+              "height": "48dp",
+              "onPress": [
+                {
+                  "type": "SendEvent",
+                  "arguments": [
+                    "waste-reminder:settings"
+                  ],
+                  "flags": {
+                    "interactionMode": "STANDARD"
+                  }
+                }
+              ],
               "item": {
-                "type": "Text",
+                "type": "Frame",
                 "width": "100%",
                 "height": "100%",
-                "text": "Mark done",
-                "textAlign": "center",
-                "textAlignVertical": "center",
-                "fontSize": "16dp",
-                "fontWeight": "700",
-                "color": "#5A160D"
+                "borderRadius": "10dp",
+                "backgroundColor": "#C6E3D2",
+                "item": {
+                  "type": "Text",
+                  "width": "100%",
+                  "height": "100%",
+                  "text": "Set collection address",
+                  "textAlign": "center",
+                  "textAlignVertical": "center",
+                  "fontSize": "16dp",
+                  "fontWeight": "600",
+                  "color": "#182D24"
+                }
+              }
+            },
+            {
+              "type": "Text",
+              "display": "${reminder.holidayText ? 'normal' : 'none'}",
+              "text": "${reminder.holidayText}",
+              "fontSize": "4vw",
+              "fontWeight": "600",
+              "color": "${status == 'active' ? '#FFE08A' : '#F0C979'}",
+              "maxLines": 2
+            },
+            {
+              "type": "Text",
+              "display": "${reminder.choreName ? 'normal' : 'none'}",
+              "text": "${'On trash duty: ' + reminder.choreName}",
+              "fontSize": "5vw",
+              "fontWeight": "700",
+              "color": "#FFFFFF",
+              "maxLines": 2
+            },
+            {
+              "type": "TouchWrapper",
+              "display": "${status == 'active' && reminder.pickupId ? 'normal' : 'none'}",
+              "accessibilityLabel": "Mark done",
+              "role": "button",
+              "width": "100%",
+              "height": "48dp",
+              "onPress": [
+                {
+                  "type": "SendEvent",
+                  "arguments": [
+                    "waste-reminder:complete",
+                    "${reminder.pickupId}"
+                  ],
+                  "flags": {
+                    "interactionMode": "INLINE"
+                  }
+                }
+              ],
+              "item": {
+                "type": "Frame",
+                "width": "100%",
+                "height": "100%",
+                "borderRadius": "10dp",
+                "backgroundColor": "#FFFFFF",
+                "item": {
+                  "type": "Text",
+                  "width": "100%",
+                  "height": "100%",
+                  "text": "Mark done",
+                  "textAlign": "center",
+                  "textAlignVertical": "center",
+                  "fontSize": "16dp",
+                  "fontWeight": "700",
+                  "color": "#5A160D"
+                }
               }
             }
-          }
-        ]
+          ]
+        }
       }
-    }]
+    ]
+  },
+  "graphics": {
+    "SettingsGear": {
+      "type": "AVG",
+      "version": "1.2",
+      "width": 24,
+      "height": 24,
+      "items": [
+        {
+          "type": "path",
+          "fill": "#F1F6F3",
+          "pathData": "M 19.48,8.90 L 19.89,10.18 L 22.34,10.18 L 22.34,13.82 L 19.89,13.82 L 19.48,15.10 L 18.87,16.29 L 20.60,18.02 L 18.02,20.60 L 16.29,18.87 L 15.10,19.48 L 13.82,19.89 L 13.82,22.34 L 10.18,22.34 L 10.18,19.89 L 8.90,19.48 L 7.71,18.87 L 5.98,20.60 L 3.40,18.02 L 5.13,16.29 L 4.52,15.10 L 4.11,13.82 L 1.66,13.82 L 1.66,10.18 L 4.11,10.18 L 4.52,8.90 L 5.13,7.71 L 3.40,5.98 L 5.98,3.40 L 7.71,5.13 L 8.90,4.52 L 10.18,4.11 L 10.18,1.66 L 13.82,1.66 L 13.82,4.11 L 15.10,4.52 L 16.29,5.13 L 18.02,3.40 L 20.60,5.98 L 18.87,7.71 Z"
+        },
+        {
+          "type": "path",
+          "fill": "#344740",
+          "pathData": "M 8.6,12 a 3.4,3.4 0 1 1 6.8,0 a 3.4,3.4 0 1 1 -6.8,0"
+        }
+      ]
+    }
   }
 }

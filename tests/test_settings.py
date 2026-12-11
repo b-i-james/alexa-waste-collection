@@ -22,9 +22,31 @@ class AlexaSetupTests(unittest.TestCase):
         self.assertNotIn("sample street", str(result))
 
     def test_address_permission_denial_has_visual_fallback(self):
+        app = Mock()
+        app.settings.return_value = {"status": "idle"}
+        request = {"type": handler.USER_EVENT, "token": settings.TOKEN, "arguments": ["settings:device"]}
         error = HTTPError(settings.API, 403, "Forbidden", {}, None)
         with patch.object(settings, "alexa_get", side_effect=error):
-            with self.assertRaisesRegex(ValueError, "Allow Device Address"):
+            result = handler.settings_event(app, request, self.system, "fixture-user", "fixture-device", self.now)
+
+        app.save_address.assert_not_called()
+        response = result["response"]
+        self.assertNotIn("outputSpeech", response)
+        self.assertNotIn("card", response)
+        self.assertEqual(response["directives"][0]["datasources"]["settings"]["addressIssue"], "permission")
+
+    def test_address_lookup_distinguishes_missing_address_from_the_wrong_city(self):
+        wrong_city = {"addressLine1": "synthetic", "city": "Bellevue", "countryCode": "US"}
+        for address, issue in (({}, "missing"), (wrong_city, "unsupported")):
+            with self.subTest(issue=issue), patch.object(settings, "alexa_get", return_value=address):
+                with self.assertRaises(settings.DeviceAddressIssue) as error:
+                    settings.device_address(self.system)
+                self.assertEqual(error.exception.issue, issue)
+
+    def test_expired_alexa_authorization_can_be_retried_without_a_permission_change(self):
+        error = HTTPError(settings.API, 401, "Unauthorized", {}, None)
+        with patch.object(settings, "alexa_get", side_effect=error):
+            with self.assertRaisesRegex(ValueError, "open Waste Collection again"):
                 settings.device_address(self.system)
 
     def test_verified_entitlement_requires_product_and_future_expiry(self):

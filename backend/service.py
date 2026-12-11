@@ -51,6 +51,7 @@ def widget_state(record, device_id, now, *, self_hosted=False):
         days_before=int(profile.get("daysBefore", 1)),
         completed_pickup_id=completed,
     )
+    state["addressConfigured"] = bool(profile.get("premCode"))
     if pickup and premium and profile.get("choreNames"):
         name = rotation.assignee(
             pickup.actual_date, date.fromisoformat(profile["choreAnchor"]),

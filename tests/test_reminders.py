@@ -88,6 +88,7 @@ class WidgetStateTests(unittest.TestCase):
         self.assertEqual(state, {
             "status": "active", "recycling": True, "pickupId": "2026-04-08",
             "nextPickupText": "Next trash and recycling pickup is Wednesday, April 8",
+            "pickupDateText": "Wednesday, April 8",
             "holidayText": "Pickup is 2 days late because of Spring Holiday",
         })
 
@@ -117,7 +118,7 @@ class WidgetStateTests(unittest.TestCase):
         expired = format_widget_state(self.pickup, now=at_expiry, timezone=self.zone, tier="free")
         self.assertEqual(expired, {
             "status": "idle", "recycling": False, "pickupId": None,
-            "nextPickupText": None, "holidayText": None,
+            "nextPickupText": None, "pickupDateText": None, "holidayText": None,
         })
 
     def test_completion_requires_matching_pickup_id_and_active_window(self):
@@ -138,7 +139,7 @@ class WidgetStateTests(unittest.TestCase):
         state = format_widget_state(None, now=datetime(2026, 4, 7, 9, tzinfo=self.zone), timezone=self.zone, tier="free")
         self.assertEqual(state, {
             "status": "idle", "recycling": False, "pickupId": None,
-            "nextPickupText": None, "holidayText": None,
+            "nextPickupText": None, "pickupDateText": None, "holidayText": None,
         })
 
 

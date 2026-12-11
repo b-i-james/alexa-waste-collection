@@ -13,10 +13,18 @@ TOKEN = "waste-settings"
 DOCUMENT = json.loads(Path(__file__).with_name("settings.apl.json").read_text())
 
 
+class DeviceAddressIssue(ValueError):
+    """An Alexa device-address failure with a dedicated visual recovery step."""
+
+    def __init__(self, issue):
+        super().__init__(issue)
+        self.issue = issue
+
+
 def alexa_get(system, path):
     token = system.get("apiAccessToken")
     if not token:
-        raise ValueError("Open Waste Collection again to refresh your Alexa permissions.")
+        raise ValueError("Close and open Waste Collection again, or enter your street address here.")
     request = Request(API + path, headers={"Authorization": "Bearer " + token, "Accept-Language": "en-US"})
     with urlopen(request, timeout=3) as response:
         if response.status == 204:
@@ -29,17 +37,20 @@ def device_address(system):
     try:
         address = alexa_get(system, f"/v1/devices/{device}/settings/address")
     except HTTPError as error:
-        if error.code in (401, 403):
-            raise ValueError("Allow Device Address for Waste Collection in the Alexa app, then try again.") from None
+        if error.code == 401:
+            raise ValueError("Close and open Waste Collection again, or enter your street address here.") from None
+        if error.code == 403:
+            raise DeviceAddressIssue("permission") from None
         if error.code == 404:
-            raise ValueError("Set a device address in the Alexa app or enter it here.") from None
+            raise DeviceAddressIssue("missing") from None
         raise
-    if not address.get("addressLine1"):
-        raise ValueError("Set a device address in the Alexa app or enter it here.")
+    street = address.get("addressLine1")
+    if not isinstance(street, str) or not street.strip():
+        raise DeviceAddressIssue("missing")
     city = (address.get("city") or "").strip().casefold()
     if city != "seattle" or address.get("countryCode") != "US":
-        raise ValueError("Enter an address served by Seattle Public Utilities.")
-    return address.get("addressLine1") or ""
+        raise DeviceAddressIssue("unsupported")
+    return street.strip()
 
 
 def verify_entitlement(system, product_id, now):

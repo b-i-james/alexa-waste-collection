@@ -67,6 +67,11 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(state["status"], "idle")
         self.assertNotIn("choreName", state)
         self.assertEqual(state["nextPickupText"], "Next trash and recycling pickup is Thursday, December 10")
+        self.assertTrue(state["addressConfigured"])
+
+    def test_idle_widget_can_tell_when_address_has_not_been_saved(self):
+        state = service.widget_state({}, FIRST, ACTIVE)
+        self.assertFalse(state["addressConfigured"])
 
     def test_free_completion_stays_on_tapped_device(self):
         self.app.mark_done(USER, FIRST, "2026-12-10", ACTIVE)
