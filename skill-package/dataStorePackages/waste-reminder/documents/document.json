@@ -395,7 +395,7 @@
                   "type": "Text",
                   "id": "setupDetail",
                   "width": "100%",
-                  "text": "Add a Seattle address to see your collection days.",
+                  "text": "Set up your collection schedule.",
                   "fontSize": "${compact ? '19dp' : '23dp'}",
                   "fontWeight": "500",
                   "color": "#CEE2D4",

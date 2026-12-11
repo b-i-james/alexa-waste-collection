@@ -41,6 +41,7 @@ class WidgetLayoutTests(unittest.TestCase):
         setup = next(binding for binding in self.root["bind"] if binding["name"] == "setup")
         self.assertIn("reminder.addressConfigured == false", setup["value"])
         self.assertIn("!setup", self.text["emptyTitle"]["display"])
+        self.assertEqual(self.text["setupDetail"]["text"], "Set up your collection schedule.")
         address = self.buttons["setAddress"]
         self.assertIn("&& setup", address["display"])
         self.assertEqual(address["onPress"][0]["commands"][1]["arguments"], ["waste-reminder:settings"])
