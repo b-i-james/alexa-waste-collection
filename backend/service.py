@@ -167,8 +167,8 @@ class WasteService:
         if not installed and self.widget_tests:
             widget_test.unpair(self, user_id, device_id)
 
-    def set_entitlement(self, user_id, paid_until):
-        self.change(user_id, lambda record: record | {"paidUntil": paid_until})
+    def set_entitlement(self, user_id, paid_until, *, purchasable=False):
+        self.change(user_id, lambda record: record | {"paidUntil": paid_until, "purchaseAvailable": purchasable})
 
     def mark_done(self, user_id, device_id, pickup_id, now):
         def update(current):
@@ -177,8 +177,10 @@ class WasteService:
             state = widget_state(current, device_id, now, self_hosted=self.self_hosted)
             if state.get("pickupId") != pickup_id or state["status"] != "active":
                 return current
-            key = "household" if paid(current, now, self.self_hosted) else device_id
-            return current | {"completedBy": current.get("completedBy", {}) | {key: pickup_id}}
+            completion = {device_id: pickup_id}
+            if paid(current, now, self.self_hosted):
+                completion["household"] = pickup_id
+            return current | {"completedBy": current.get("completedBy", {}) | completion}
 
         return self.change(user_id, update)
 
@@ -369,7 +371,7 @@ class WasteService:
                     "setupByDevice": {key: value for key, value in drafts.items() if key != device_id},
                     "sharedManualDevice": "" if shared == device_id else shared or "",
                 }
-            keep = ("userId", "revision", "devices", "paidUntil")
+            keep = ("userId", "revision", "devices", "paidUntil", "purchaseAvailable")
             if local_only:
                 keep += ("manualByDevice", "sharedManualDevice")
             return {key: current[key] for key in keep if key in current}
@@ -382,6 +384,9 @@ class WasteService:
         premium = paid(record, now, self.self_hosted)
         fields = {
             "premium": premium, "notice": notice,
+            "manual": bool(profile.get("manual")),
+            "selfHosted": self.self_hosted,
+            "purchaseAvailable": bool(record.get("purchaseAvailable") and not premium),
             "alertTime": profile.get("alertTime", "09:00"),
             "daysBefore": str(profile.get("daysBefore", 1)),
             "roster": ", ".join(profile.get("choreNames", [])) if premium else "",

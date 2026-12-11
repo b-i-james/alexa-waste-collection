@@ -14,6 +14,8 @@ The generator reads upstream JSON, README text, and the AST of each direct adapt
 
 The catalog excludes upstream `default_params` and test fixtures. Those values can contain private routing data or sample addresses. Field hints are generic and direct users to the linked upstream documentation; provider-specific coverage caveats remind consumers to confirm eligibility within the named service area.
 
+The [coverage CSV](us-upstream-coverage.csv) lists all 73 programs, their states or provider-defined areas, lookup requirements, and current adapter status. The [gap candidates CSV](us-provider-gap-candidates.csv) lists 35 location leads beyond the pinned catalog with evidence and verification scope.
+
 ## Pilot setup and coverage
 
 1. Open Garbage Day settings on an Echo Show and choose **United States**.

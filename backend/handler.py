@@ -8,7 +8,7 @@ from time import perf_counter
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from backend import settings, us_setup, widget_test
+from backend import commerce, settings, us_setup, widget_test
 from backend.provider_privacy import ProviderConfigCipher, ProviderConfigError
 from backend.service import WasteService
 from backend.store import DynamoStore
@@ -102,14 +102,19 @@ def refresh_entitlement(app, system, user_id, now):
     product = os.getenv("WASTE_PRODUCT_ID")
     if product and not app.self_hosted and system.get("apiAccessToken"):
         try:
-            app.set_entitlement(user_id, settings.verify_entitlement(system, product, now))
+            offer = settings.verify_subscription(system, product, now)
+            app.set_entitlement(user_id, offer.paid_until, purchasable=offer.purchasable)
+            return offer
         except (OSError, ValueError, KeyError):
             LOGGER.warning("Could not refresh Alexa subscription status.")
+    return None
 
 
 def settings_event(app, request, system, user_id, device_id, now, *, notice=""):
     address_issue = ""
     alert_only = False
+    product = os.getenv("WASTE_PRODUCT_ID")
+    commerce_enabled = bool(product and system.get("apiAccessToken")) and not app.self_hosted
     if request["type"] in {"LaunchRequest", "IntentRequest"}:
         intent = request.get("intent", {})
         alert_only = intent.get("name") == "ShowReminderIntent"
@@ -129,13 +134,37 @@ def settings_event(app, request, system, user_id, device_id, now, *, notice=""):
         refresh_entitlement(app, system, user_id, now)
         if "Alexa.Presentation.APL" not in system.get("device", {}).get("supportedInterfaces", {}):
             return silent(request["type"])
+    elif request["type"] == "Connections.Response":
+        if not commerce_enabled or not commerce.valid_response(request, product):
+            return silent("LaunchRequest")
+        offer = refresh_entitlement(app, system, user_id, now)
+        if offer is not None:
+            try:
+                app.publish(user_id, now)
+            except Exception:
+                LOGGER.warning("Could not publish the verified subscription update immediately.")
+        if offer and offer.paid_until and request.get("name") == "Buy":
+            notice = "Done sync is on across your Echo Shows."
+        else:
+            notice = commerce.response_outcome(request, product)
+        if "Alexa.Presentation.APL" not in system.get("device", {}).get("supportedInterfaces", {}):
+            return silent("LaunchRequest")
     elif request.get("token") == settings.TOKEN:
         args = request.get("arguments", [])
         if not args:
             return silent(request["type"])
         command, *values = args
         try:
-            if command == "settings:manual" and len(values) == 1:
+            if command in {"settings:buy", "settings:manage"} and not values:
+                offer = refresh_entitlement(app, system, user_id, now) if commerce_enabled else None
+                buying = command == "settings:buy"
+                if offer and ((buying and offer.purchasable) or (not buying and offer.paid_until)):
+                    return {"version": "1.0", "response": {
+                        "directives": [commerce.directive("Buy" if buying else "Cancel", product)],
+                        "shouldEndSession": True,
+                    }}
+                notice = "Subscription options are unavailable right now."
+            elif command == "settings:manual" and len(values) == 1:
                 app.save_address(user_id, values[0], now)
                 notice = "Collection address saved."
             elif command == "settings:device" and not values:
@@ -179,7 +208,11 @@ def settings_event(app, request, system, user_id, device_id, now, *, notice=""):
     data = app.settings(user_id, device_id, now, notice)
     if alert_only and data["status"] != "active":
         return silent(request["type"])
-    return settings.render(data | {"alertOnly": alert_only, "addressIssue": address_issue})
+    return settings.render(data | {
+        "alertOnly": alert_only, "addressIssue": address_issue,
+        "purchaseAvailable": bool(commerce_enabled and data.get("purchaseAvailable")),
+        "subscriptionManageable": bool(commerce_enabled and data.get("premium")),
+    })
 
 
 def lambda_handler(event, _context):
@@ -255,6 +288,6 @@ def lambda_handler(event, _context):
         paired = widget_test.pair_from_settings(app, user_id, device_id, now)
         notice = "This Show is paired for test reminders." if paired else ""
         return settings_event(app, {"type": "LaunchRequest"}, system, user_id, device_id, now, notice=notice)
-    if request_type in {"LaunchRequest", "IntentRequest", USER_EVENT}:
+    if request_type in {"LaunchRequest", "IntentRequest", USER_EVENT, "Connections.Response"}:
         return settings_event(app, request, system, user_id, device_id, now)
     return silent(request_type)

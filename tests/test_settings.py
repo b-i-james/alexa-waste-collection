@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
-from backend import handler, settings
+from backend import commerce, handler, settings
 
 
 class AlexaSetupTests(unittest.TestCase):
@@ -69,18 +69,57 @@ class AlexaSetupTests(unittest.TestCase):
             "productId": "fixture-product", "type": "SUBSCRIPTION", "entitled": "ENTITLED",
             "purchaseMode": "LIVE", "endTime": "2027-01-01T00:00:00Z",
         }
-        with patch.object(settings, "alexa_get", return_value={"inSkillProducts": [product]}):
-            self.assertEqual(settings.verify_entitlement(self.system, "fixture-product", self.now), "2027-01-01T00:00:00+00:00")
-            self.assertIsNone(settings.verify_entitlement(self.system, "other-product", self.now))
-            self.assertIsNone(settings.verify_entitlement(
+        with patch.object(settings, "alexa_get", return_value=product):
+            self.assertEqual(settings.verify_subscription(self.system, "fixture-product", self.now).paid_until,
+                             "2027-01-01T00:00:00+00:00")
+            self.assertIsNone(settings.verify_subscription(
                 self.system, "fixture-product", datetime(2027, 1, 1, tzinfo=timezone.utc),
-            ))
+            ).paid_until)
 
-    def test_verified_subscription_without_expiry_has_a_short_window(self):
-        with patch.object(settings, "alexa_get", return_value={"inSkillProducts": [{
+    def test_entitlement_without_expiry_cannot_extend_paid_access(self):
+        product = {
             "productId": "fixture", "type": "SUBSCRIPTION", "entitled": "ENTITLED", "purchaseMode": "LIVE",
-        }]}):
-            self.assertEqual(settings.verify_entitlement(self.system, "fixture", self.now), "2026-12-10T00:10:00+00:00")
+        }
+        with patch.object(settings, "alexa_get", return_value=product):
+            with self.assertRaisesRegex(ValueError, "subscription expiry"):
+                settings.verify_subscription(self.system, "fixture", self.now)
+
+    def test_purchase_button_requires_amazon_to_confirm_purchasability(self):
+        app = Mock(self_hosted=False)
+        app.settings.return_value = {"status": "idle", "premium": False}
+        product = "amzn1.adg.product.fixture"
+        request = {"type": handler.USER_EVENT, "token": settings.TOKEN, "arguments": ["settings:buy"]}
+        system = self.system | {"apiAccessToken": "test-token"}
+        with patch.dict(os.environ, {"WASTE_PRODUCT_ID": product}), patch.object(
+            settings, "verify_subscription", return_value=settings.Subscription(purchasable=True),
+        ) as verify:
+            response = handler.settings_event(app, request, system, "user", "device", self.now)["response"]
+            self.assertEqual(response, {"directives": [commerce.directive("Buy", product)], "shouldEndSession": True})
+            verify.return_value = settings.Subscription(paid_until="2027-01-01T00:00:00+00:00")
+            response = handler.settings_event(app, request, system, "user", "device", self.now)["response"]
+            self.assertEqual(response["directives"][0]["type"], "Alexa.Presentation.APL.RenderDocument")
+
+    def test_purchase_callback_requires_verified_entitlement_to_unlock_sync(self):
+        app = Mock(self_hosted=False)
+        app.settings.return_value = {"status": "idle", "premium": False}
+        product = "amzn1.adg.product.fixture"
+        system = self.system | {"apiAccessToken": "test-token"}
+        request = {"type": "Connections.Response", "name": "Buy", "status": {"code": "200"},
+                   "token": commerce.directive("Buy", product)["token"],
+                   "payload": {"productId": product, "purchaseResult": "ACCEPTED"}}
+        with patch.dict(os.environ, {"WASTE_PRODUCT_ID": product}), patch.object(
+            settings, "verify_subscription", return_value=settings.Subscription(),
+        ) as verify:
+            result = handler.settings_event(app, request, system, "user", "device", self.now)
+            self.assertNotIn("Done sync is on", str(result))
+            app.set_entitlement.assert_called_once_with("user", None, purchasable=False)
+            expiry = "2027-01-01T00:00:00+00:00"
+            verify.return_value = settings.Subscription(paid_until=expiry)
+            app.settings.return_value["premium"] = True
+            result = handler.settings_event(app, request, system, "user", "device", self.now)
+            app.settings.assert_called_with("user", "device", self.now, "Done sync is on across your Echo Shows.")
+            self.assertTrue(result["response"]["directives"][0]["datasources"]["settings"]["subscriptionManageable"])
+            app.set_entitlement.assert_called_with("user", expiry, purchasable=False)
 
     def test_routine_intent_is_silent_and_only_opens_an_active_alert(self):
         app = Mock()

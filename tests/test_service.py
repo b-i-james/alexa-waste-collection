@@ -259,7 +259,7 @@ class ServiceTests(unittest.TestCase):
         devices, state = self.send.call_args.args
         self.assertEqual(devices, [SECOND, FIRST])
         self.assertEqual(state["status"], "completed")
-        self.assertEqual(self.store.user["completedBy"], {"household": "2026-12-10"})
+        self.assertEqual(self.store.user["completedBy"], {"household": "2026-12-10", SECOND: "2026-12-10"})
         self.app.tick(ACTIVE)
         self.send.assert_called_once()
 

@@ -1,11 +1,12 @@
 """Silent, full-screen APL settings and trusted Alexa account lookups."""
 
-from datetime import datetime, timedelta
+from dataclasses import dataclass
+from datetime import datetime
 import json
 import os
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.parse import quote, urlencode
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 API = "https://api.amazonalexa.com"
@@ -53,34 +54,34 @@ def device_address(system):
     return street.strip()
 
 
-def verify_entitlement(system, product_id, now):
-    """Return an expiry verified by Amazon or None when the item is not owned."""
-    cursor = ""
-    for _ in range(5):
-        query = "?" + urlencode({"nextToken": cursor}) if cursor else ""
-        result = alexa_get(system, "/v1/users/~current/skills/~current/inSkillProducts" + query)
-        for item in result.get("inSkillProducts", []):
-            if item.get("productId") != product_id:
-                continue
-            accepted_modes = {"LIVE"}
-            if os.getenv("WASTE_ALLOW_TEST_ISP") == "true":
-                accepted_modes.add("TEST")
-            if (
-                item.get("type") == "SUBSCRIPTION" and item.get("entitled") == "ENTITLED"
-                and item.get("purchaseMode") in accepted_modes
-            ):
-                if not item.get("endTime"):
-                    # Some Alexa entitlement responses omit the subscription period.
-                    return (now + timedelta(minutes=10)).isoformat()
-                expiry = datetime.fromisoformat(item["endTime"])
-                return expiry.isoformat() if expiry > now else None
-            return None
-        cursor = result.get("nextToken", "")
-        if not result.get("isTruncated"):
-            return None
-        if not cursor:
-            break
-    raise ValueError("Amazon did not return the complete subscription status.")
+@dataclass(frozen=True)
+class Subscription:
+    paid_until: str | None = None
+    purchasable: bool = False
+
+
+def verify_subscription(system, product_id, now):
+    product = quote(product_id, safe="")
+    item = alexa_get(system, f"/v1/users/~current/skills/~current/inSkillProducts/{product}")
+    if item.get("productId") != product_id or item.get("type") != "SUBSCRIPTION":
+        raise ValueError("Amazon returned an unexpected subscription product.")
+    accepted_modes = {"LIVE"}
+    if os.getenv("WASTE_ALLOW_TEST_ISP") == "true":
+        accepted_modes.add("TEST")
+    if item.get("purchaseMode") not in accepted_modes:
+        return Subscription()
+    if item.get("entitled") == "ENTITLED":
+        raw_expiry = item.get("endTime")
+        if not isinstance(raw_expiry, str):
+            raise ValueError("Amazon did not return a subscription expiry.")
+        expiry = datetime.fromisoformat(raw_expiry)
+        if expiry.tzinfo is None:
+            raise ValueError("Amazon did not return a valid subscription expiry.")
+        if expiry > now:
+            return Subscription(paid_until=expiry.isoformat())
+    elif item.get("entitled") != "NOT_ENTITLED":
+        raise ValueError("Amazon did not return a valid subscription status.")
+    return Subscription(purchasable=item.get("purchasable") == "PURCHASABLE")
 
 
 def render(data):
