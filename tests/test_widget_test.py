@@ -3,6 +3,8 @@
 import unittest
 from copy import deepcopy
 from datetime import datetime, timedelta
+import hashlib
+import json
 from unittest.mock import Mock, patch
 
 from backend import handler, service, widget_test
@@ -12,6 +14,7 @@ NOW = datetime.fromisoformat("2026-12-09T10:00:00-08:00")
 USER = "household"
 FIRST = "device-first"
 SECOND = "device-second"
+EXPECTED = hashlib.sha256(json.dumps([USER, FIRST], separators=(",", ":")).encode()).hexdigest()
 
 
 class FakeStore:
@@ -58,8 +61,31 @@ class WidgetTestModeTests(unittest.TestCase):
         self.send = Mock(side_effect=lambda devices, _: set(devices))
         self.app = service.WasteService(self.store, self.send, widget_tests=True)
 
+    def test_pairing_rejects_wrong_household_and_device_before_target(self):
+        self.store.rows["other"] = {"userId": "other", "revision": 1, "devices": ["other-device"]}
+        widget_test.command(self.app, "pair", NOW, expected_target_hash=EXPECTED)
+        self.assertFalse(widget_test.pair_from_settings(self.app, "other", "other-device", NOW))
+        self.assertFalse(widget_test.pair_from_settings(self.app, USER, SECOND, NOW))
+        self.assertEqual(widget_test.command(self.app, "status", NOW)["status"], "pairing")
+        self.assertTrue(widget_test.pair_from_settings(self.app, USER, FIRST, NOW))
+        self.assertEqual(widget_test.command(self.app, "status", NOW)["status"], "paired")
+
+    def test_unscoped_window_and_legacy_target_fail_closed(self):
+        self.store.rows[widget_test.CONTROL_KEY] = {"userId": widget_test.CONTROL_KEY, "revision": 1,
+            "pairUntil": (NOW + timedelta(minutes=5)).isoformat(), "pairSource": "settings"}
+        self.assertFalse(widget_test.pair_from_settings(self.app, USER, FIRST, NOW))
+        self.assertEqual(widget_test.command(self.app, "status", NOW)["status"], "unpaired")
+        self.store.rows[widget_test.CONTROL_KEY] = {"userId": widget_test.CONTROL_KEY, "revision": 1,
+            "target": {"userId": USER, "deviceId": FIRST}}
+        self.assertEqual(widget_test.command(self.app, "fire", NOW)["status"], "unpaired")
+        self.send.assert_not_called()
+
+    def test_pair_requires_valid_expected_fingerprint(self):
+        for value in (None, "", "0" * 63, "G" * 64):
+            self.assertEqual(widget_test.command(self.app, "pair", NOW, expected_target_hash=value), {"status": "invalid"})
+
     def test_pair_command_and_settings_pair_register_only_this_device(self):
-        result = widget_test.command(self.app, "pair", NOW)
+        result = widget_test.command(self.app, "pair", NOW, expected_target_hash=EXPECTED)
         self.assertEqual(result["status"], "pairing")
 
         paired = widget_test.pair_from_settings(self.app, USER, FIRST, NOW)
@@ -68,7 +94,7 @@ class WidgetTestModeTests(unittest.TestCase):
         self.send.assert_not_called()
 
     def test_install_pairing_binds_only_the_first_install_and_sends_the_real_schedule(self):
-        widget_test.command(self.app, "pair-install", NOW)
+        widget_test.command(self.app, "pair-install", NOW, expected_target_hash=EXPECTED)
         self.assertFalse(widget_test.pair_from_settings(self.app, USER, SECOND, NOW))
         installed = {
             "context": {"System": {
@@ -90,7 +116,7 @@ class WidgetTestModeTests(unittest.TestCase):
         self.assertEqual(self.send.call_args.args[1]["pickupId"], "2026-12-10")
 
     def test_fire_is_device_scoped_and_publishes_synthetic_active_state(self):
-        widget_test.command(self.app, "pair", NOW)
+        widget_test.command(self.app, "pair", NOW, expected_target_hash=EXPECTED)
         widget_test.pair_from_settings(self.app, USER, FIRST, NOW)
         self.app.self_hosted = True
 
@@ -110,7 +136,7 @@ class WidgetTestModeTests(unittest.TestCase):
         ])
 
     def test_cancel_last_active_test_returns_to_paired_state(self):
-        widget_test.command(self.app, "pair", NOW)
+        widget_test.command(self.app, "pair", NOW, expected_target_hash=EXPECTED)
         widget_test.pair_from_settings(self.app, USER, FIRST, NOW)
         widget_test.command(self.app, "fire", NOW)
 
@@ -119,7 +145,7 @@ class WidgetTestModeTests(unittest.TestCase):
         self.assertEqual(result["status"], "paired")
 
     def test_test_completion_rejects_wrong_device_and_correct_completion_is_ephemeral(self):
-        widget_test.command(self.app, "pair", NOW)
+        widget_test.command(self.app, "pair", NOW, expected_target_hash=EXPECTED)
         widget_test.pair_from_settings(self.app, USER, FIRST, NOW)
         widget_test.command(self.app, "fire", NOW)
         test_id = self.send.call_args.args[1]["pickupId"]
@@ -137,7 +163,7 @@ class WidgetTestModeTests(unittest.TestCase):
         self.assertEqual(self.store.user["profile"]["pickups"][0]["date"], "2026-12-10")
 
     def test_expired_test_restores_regular_delivery_on_the_scheduler(self):
-        widget_test.command(self.app, "pair", NOW)
+        widget_test.command(self.app, "pair", NOW, expected_target_hash=EXPECTED)
         widget_test.pair_from_settings(self.app, USER, FIRST, NOW)
         widget_test.command(self.app, "fire", NOW)
         test_id = self.send.call_args.args[1]["pickupId"]

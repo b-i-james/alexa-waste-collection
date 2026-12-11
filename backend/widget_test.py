@@ -1,6 +1,9 @@
 """Operator-controlled visual tests on one registered development device."""
 
 from datetime import datetime, timedelta
+import hashlib
+import json
+import re
 from uuid import uuid4
 
 
@@ -17,6 +20,11 @@ def reset(record, **fields):
     return {"userId": record["userId"], "revision": record["revision"], **fields}
 
 
+def target_hash(user_id, device_id):
+    data = json.dumps([user_id, device_id], separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(data).hexdigest()
+
+
 def pair_device(app, user_id, device_id, now, *, source):
     if not app.widget_tests:
         return False
@@ -31,9 +39,10 @@ def pair_device(app, user_id, device_id, now, *, source):
             return False
 
         def bind(record):
-            if record.get("pairSource", "settings") != source or not pending(record, "pairUntil", now):
+            if (record.get("pairSource") != source or not pending(record, "pairUntil", now)
+                    or record.get("expectedTargetHash") != target_hash(user_id, device_id)):
                 return record
-            return reset(record, target={"userId": user_id, "deviceId": device_id})
+            return reset(record, target={"userId": user_id, "deviceId": device_id}, targetBound=True)
 
         return app.change(CONTROL_KEY, bind)
     finally:
@@ -54,7 +63,7 @@ def unpair(app, user_id, device_id):
 
 
 def overlay(control, user_id, device_id, now):
-    if control.get("target") != {"userId": user_id, "deviceId": device_id}:
+    if control.get("targetBound") is not True or control.get("target") != {"userId": user_id, "deviceId": device_id}:
         return None
     test = control.get("test", {})
     if not pending(test, "expiresAt", now):
@@ -67,22 +76,24 @@ def dismiss(app, user_id, device_id, pickup_id, now):
         state = overlay(record, user_id, device_id, now)
         if not state or state["pickupId"] != pickup_id:
             return record
-        return reset(record, target=record["target"])
+        return reset(record, target=record["target"], targetBound=True)
 
     return app.change(CONTROL_KEY, clear)
 
 
-def command(app, verb, now):
+def command(app, verb, now, expected_target_hash=None):
     if not app.widget_tests:
         return {"status": "disabled"}
 
     if verb in {"pair", "pair-install"}:
+        if not isinstance(expected_target_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_target_hash):
+            return {"status": "invalid"}
         source = "install" if verb == "pair-install" else "settings"
 
         def begin(record):
             if pending(record.get("test", {}), "expiresAt", now):
                 return record
-            return reset(record, pairUntil=(now + timedelta(minutes=5)).isoformat(), pairSource=source)
+            return reset(record, pairUntil=(now + timedelta(minutes=5)).isoformat(), pairSource=source, expectedTargetHash=expected_target_hash)
 
         app.change(CONTROL_KEY, begin)
 
@@ -105,7 +116,7 @@ def command(app, verb, now):
 
         def arm(record):
             target = record.get("target")
-            if not target or pending(record.get("test", {}), "expiresAt", now):
+            if not target or record.get("targetBound") is not True or pending(record.get("test", {}), "expiresAt", now):
                 return record
             user = app.store.get(target["userId"])
             if (user.get("disabled") or user.get("erased") or user.get("pendingLifecycle")
@@ -117,17 +128,19 @@ def command(app, verb, now):
 
     elif verb == "cancel":
         def clear(record):
-            if not record.get("test"):
+            if not record.get("test") or record.get("targetBound") is not True or not record.get("target"):
                 return record
-            return reset(record, target=record["target"])
+            return reset(record, target=record["target"], targetBound=True)
 
         app.change(CONTROL_KEY, clear)
 
     control = app.store.get(CONTROL_KEY)
-    if pending(control, "pairUntil", now):
+    if (pending(control, "pairUntil", now)
+            and isinstance(control.get("expectedTargetHash"), str)
+            and re.fullmatch(r"[0-9a-f]{64}", control["expectedTargetHash"])):
         return {"status": "pairing", "expiresAt": control["pairUntil"]}
     target = control.get("target")
-    if not target:
+    if not target or control.get("targetBound") is not True:
         return {"status": "unpaired"}
     user_id, device_id = target["userId"], target["deviceId"]
     current = app.store.get(user_id)
