@@ -56,6 +56,10 @@
           {
             "name": "crowded",
             "value": "${reminder.holidayText && reminder.choreName}"
+          },
+          {
+            "name": "hasBinArt",
+            "value": "${reminder.binStages && (reminder.binStages.trash || reminder.binStages.recycling || reminder.binStages.foodYard)}"
           }
         ],
         "width": "100%",
@@ -184,60 +188,60 @@
                   "spacing": "${compact ? '4dp' : '7dp'}"
                 },
                 {
+                  "type": "Text",
+                  "id": "turnTitle",
+                  "width": "100%",
+                  "text": "${compact && reminder.binStages.foodYard && (reminder.binStages.trash || reminder.binStages.recycling) ? (reminder.binStages.trash && reminder.binStages.recycling ? 'Take out all three bins' : (reminder.binStages.trash ? 'Take out trash and yard waste' : 'Take out recycling and yard waste')) : (reminder.pickupActionText || (reminder.recycling ? 'Take out the trash and recycling' : 'Take out the trash'))}",
+                  "fontFamily": "Amazon Ember Display",
+                  "fontSize": "${compact ? (hasBinArt && crowded ? '29dp' : (crowded ? '31dp' : '35dp')) : (crowded ? '41dp' : '46dp')}",
+                  "fontWeight": "700",
+                  "color": "#F5FAF1",
+                  "maxLines": 4,
+                  "display": "${active ? 'normal' : 'none'}",
+                  "lineHeight": "104%"
+                },
+                {
                   "type": "Container",
                   "id": "binStageIcons",
                   "width": "100%",
-                  "height": "44dp",
+                  "height": "${compact ? '34dp' : '44dp'}",
                   "shrink": 0,
                   "direction": "row",
                   "alignItems": "center",
                   "spacing": "8dp",
-                  "display": "${(reminder.binStages && (reminder.binStages.trash || reminder.binStages.recycling || reminder.binStages.foodYard)) ? 'normal' : 'none'}",
+                  "display": "${hasBinArt ? 'normal' : 'none'}",
                   "items": [
                     {
                       "type": "Image",
                       "id": "trashBinStage",
                       "width": "40dp",
-                      "height": "40dp",
+                      "height": "${compact ? '34dp' : '40dp'}",
                       "scale": "best-fit",
-                      "source": "https://raw.githubusercontent.com/b-i-james/alexa-waste-collection/d505e71c1e0449feb5c682724a36f60e5655436d/assets/bins/trash-${reminder.binStages.trash}.png",
-                      "accessibilityLabel": "trash bin pickup status",
+                      "source": "${reminder.binStages.trash ? 'https://raw.githubusercontent.com/b-i-james/alexa-waste-collection/d505e71c1e0449feb5c682724a36f60e5655436d/assets/bins/trash-' + reminder.binStages.trash + '.png' : ''}",
+                      "accessibilityLabel": "${'Trash bin lid ' + (reminder.binStages.trash == 'peeking' ? 'slightly open' : (reminder.binStages.trash == 'open' ? 'wide open' : 'closed'))}",
                       "display": "${reminder.binStages && reminder.binStages.trash ? 'normal' : 'none'}"
                     },
                     {
                       "type": "Image",
                       "id": "recyclingBinStage",
                       "width": "40dp",
-                      "height": "40dp",
+                      "height": "${compact ? '34dp' : '40dp'}",
                       "scale": "best-fit",
-                      "source": "https://raw.githubusercontent.com/b-i-james/alexa-waste-collection/d505e71c1e0449feb5c682724a36f60e5655436d/assets/bins/recycling-${reminder.binStages.recycling}.png",
-                      "accessibilityLabel": "recycling bin pickup status",
+                      "source": "${reminder.binStages.recycling ? 'https://raw.githubusercontent.com/b-i-james/alexa-waste-collection/d505e71c1e0449feb5c682724a36f60e5655436d/assets/bins/recycling-' + reminder.binStages.recycling + '.png' : ''}",
+                      "accessibilityLabel": "${'Recycling bin lid ' + (reminder.binStages.recycling == 'peeking' ? 'slightly open' : (reminder.binStages.recycling == 'open' ? 'wide open' : 'closed'))}",
                       "display": "${reminder.binStages && reminder.binStages.recycling ? 'normal' : 'none'}"
                     },
                     {
                       "type": "Image",
                       "id": "foodYardBinStage",
                       "width": "40dp",
-                      "height": "40dp",
+                      "height": "${compact ? '34dp' : '40dp'}",
                       "scale": "best-fit",
-                      "source": "https://raw.githubusercontent.com/b-i-james/alexa-waste-collection/d505e71c1e0449feb5c682724a36f60e5655436d/assets/bins/foodYard-${reminder.binStages.foodYard}.png",
-                      "accessibilityLabel": "foodYard bin pickup status",
+                      "source": "${reminder.binStages.foodYard ? 'https://raw.githubusercontent.com/b-i-james/alexa-waste-collection/d505e71c1e0449feb5c682724a36f60e5655436d/assets/bins/foodYard-' + reminder.binStages.foodYard + '.png' : ''}",
+                      "accessibilityLabel": "${'Food and yard waste bin lid ' + (reminder.binStages.foodYard == 'peeking' ? 'slightly open' : (reminder.binStages.foodYard == 'open' ? 'wide open' : 'closed'))}",
                       "display": "${reminder.binStages && reminder.binStages.foodYard ? 'normal' : 'none'}"
                     }
                   ]
-                },
-                {
-                  "type": "Text",
-                  "id": "turnTitle",
-                  "width": "100%",
-                  "text": "${reminder.pickupActionText || (reminder.recycling ? 'Take out the trash and recycling' : 'Take out the trash')}",
-                  "fontFamily": "Amazon Ember Display",
-                  "fontSize": "${compact ? (crowded ? '31dp' : '35dp') : (crowded ? '41dp' : '46dp')}",
-                  "fontWeight": "700",
-                  "color": "#F5FAF1",
-                  "maxLines": 4,
-                  "display": "${active ? 'normal' : 'none'}",
-                  "lineHeight": "104%"
                 },
                 {
                   "type": "Text",
@@ -283,7 +287,7 @@
                   "width": "100%",
                   "text": "${reminder.holidayText}",
                   "fontFamily": "Amazon Ember Display",
-                  "fontSize": "${compact ? '17dp' : '21dp'}",
+                  "fontSize": "${compact ? (active && hasBinArt && crowded ? '16dp' : '17dp') : '21dp'}",
                   "fontWeight": "600",
                   "color": "#F9CE78",
                   "maxLines": 3,
@@ -300,10 +304,11 @@
                   "fontSize": "${compact ? '17dp' : '21dp'}",
                   "fontWeight": "600",
                   "color": "#F5FAF1",
-                  "maxLines": 3,
+                  "maxLines": "${compact && active && hasBinArt ? 2 : 3}",
                   "display": "${!done && reminder.choreName ? 'normal' : 'none'}",
                   "spacing": "${compact ? '4dp' : '7dp'}",
-                  "lineHeight": "110%"
+                  "lineHeight": "110%",
+                  "accessibilityLabel": "${'On trash duty: ' + reminder.choreName}"
                 },
                 {
                   "type": "Text",

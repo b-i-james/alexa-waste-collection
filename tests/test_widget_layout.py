@@ -93,11 +93,17 @@ class WidgetLayoutTests(unittest.TestCase):
         for key, filename in (("trash", "trash"), ("recycling", "recycling"), ("foodYard", "foodYard")):
             image = images[f"{key}BinStage"]
             self.assertEqual(image["type"], "Image")
-            self.assertEqual(image["source"], f"{base}{filename}-${{reminder.binStages.{key}}}.png")
+            self.assertEqual(
+                image["source"],
+                f"${{reminder.binStages.{key} ? '{base}{filename}-' + reminder.binStages.{key} + '.png' : ''}}",
+            )
             self.assertEqual(image["display"], f"${{reminder.binStages && reminder.binStages.{key} ? 'normal' : 'none'}}")
-            self.assertEqual((image["width"], image["height"]), ("40dp", "40dp"))
-        self.assertEqual(row["height"], "44dp")
-        self.assertIn("reminder.binStages", row["display"])
+            self.assertEqual(image["width"], "40dp")
+            self.assertIn("compact ? '34dp' : '40dp'", image["height"])
+        self.assertIn("compact ? '34dp' : '44dp'", row["height"])
+        visible = next(binding for binding in self.root["bind"] if binding["name"] == "hasBinArt")
+        self.assertIn("reminder.binStages.foodYard", visible["value"])
+        self.assertIn("hasBinArt", row["display"])
 
     def test_primary_and_holiday_text_have_widget_contrast(self):
         for surface in ("#142620", "#90261B"):
