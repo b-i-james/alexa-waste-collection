@@ -22,7 +22,8 @@ class WidgetLayoutTests(unittest.TestCase):
     def setUpClass(cls):
         cls.document = json.loads((PACKAGE / "documents/document.json").read_text())
         cls.root = cls.document["mainTemplate"]["items"][0]
-        cls.header, cls.accent, cls.body, cls.footer = cls.root["item"]["items"]
+        cls.header, cls.accent, cls.body, cls.footer = cls.root["item"]["items"][:4]
+        cls.overlay = cls.root["item"]["items"][4]
         cls.text = {item["id"]: item for item in cls.body["items"]}
         cls.buttons = {item["id"]: item for item in cls.footer["items"]}
 
@@ -58,10 +59,28 @@ class WidgetLayoutTests(unittest.TestCase):
     def test_manifest_and_widget_use_garbage_day_branding(self):
         manifest = json.loads((PACKAGE / "manifest.json").read_text())
         self.assertEqual(manifest["manifest"]["id"], "waste-reminder")
-        self.assertEqual(manifest["manifest"]["version"], "1.6.0")
+        self.assertEqual(manifest["manifest"]["version"], "1.7.0")
         metadata = manifest["publishingInformation"]["locales"]["en-US"][0]["metadata"]
         self.assertEqual(metadata["name"], "Garbage Day")
-        self.assertEqual(self.header["items"][0]["text"], "Garbage Day")
+        brand = self.header["items"][0]
+        self.assertEqual(brand["text"], '${active ? "It\'s Garbage Day!" : \'Garbage Day\'}')
+        self.assertEqual(brand["fontSize"], "${compact ? '18dp' : '22dp'}")
+        self.assertNotIn("fontFamily", brand)
+
+    def test_acknowledgement_overlay_is_local_absolute_and_motion_free(self):
+        self.assertEqual(self.overlay["position"], "absolute")
+        self.assertEqual(self.overlay["display"], "${celebrating ? 'normal' : 'none'}")
+        self.assertEqual(self.overlay["left"], 0)
+        self.assertEqual(self.overlay["right"], 0)
+        self.assertEqual(self.overlay["top"], 0)
+        self.assertEqual(self.overlay["bottom"], 0)
+        self.assertIn("celebrating", json.dumps(self.root["bind"]))
+        self.assertEqual(self.overlay["item"]["item"]["item"]["items"][1]["text"], "✓")
+        self.assertEqual(self.overlay["item"]["item"]["item"]["items"][1]["fontSize"], "42dp")
+        encoded = json.dumps(self.document)
+        for command in ("AnimateItem", "AutoPage", "Speak", "PlayMedia", "ControlMedia"):
+            self.assertNotIn(command, encoded)
+        self.assertNotIn("fontFamily", encoded)
 
     def test_holiday_message_is_rendered_with_or_without_an_active_alert(self):
         holiday = self.text["holidayMessage"]
