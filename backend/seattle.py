@@ -30,6 +30,7 @@ class Pickup:
     recycling: bool
     holiday_shift_days: int | None = None
     holiday_name: str | None = None
+    food_yard: bool = False
 
 
 @dataclass(frozen=True)
@@ -131,7 +132,7 @@ def get_collections(
     regular_weekday: int | None = None,
     opener=urlopen,
 ) -> SeattleSchedule:
-    """Fetch garbage dates and same-date recycling status for one premise.
+    """Fetch actual garbage, recycling, and food/yard dates for one premise.
 
     ``regular_weekday`` uses Python's weekday convention: Monday=0. If omitted,
     the adapter infers a weekday only when the provider calendar has at least
@@ -174,7 +175,7 @@ def get_collections(
         for service in services:
             name = _required(service, "description")
             point = _required(service, "servicePointId")
-            if name in ("Garbage", "Recycle"):
+            if name in ("Garbage", "Recycle", "Food/Yard Waste"):
                 service_points[point] = name
         garbage_points = {point for point, name in service_points.items() if name == "Garbage"}
         if not garbage_points:
@@ -191,6 +192,7 @@ def get_collections(
         calendar = _required(calendar, "calendar")
         garbage_dates = set()
         recycling_dates = set()
+        food_yard_dates = set()
         for point, name in service_points.items():
             raw_dates = _required(calendar, point)
             if not isinstance(raw_dates, list):
@@ -198,18 +200,45 @@ def get_collections(
             parsed = {datetime.strptime(item, "%m/%d/%Y").date() for item in raw_dates}
             if name == "Garbage":
                 garbage_dates.update(parsed)
-            else:
+            elif name == "Recycle":
                 recycling_dates.update(parsed)
-        usual_weekday = _confirmed_weekday(garbage_dates, regular_weekday)
-        pickups = tuple(
-            Pickup(
+            else:
+                food_yard_dates.update(parsed)
+        garbage_weekday = _confirmed_weekday(garbage_dates, regular_weekday)
+        recycling_weekday = _confirmed_weekday(recycling_dates, None)
+        food_yard_weekday = _confirmed_weekday(food_yard_dates, None)
+        all_dates = garbage_dates | recycling_dates | food_yard_dates
+        pickups_list = []
+        for collection_date in sorted(all_dates):
+            garbage = collection_date in garbage_dates
+            recycling = collection_date in recycling_dates
+            food_yard = collection_date in food_yard_dates
+            if garbage:
+                route_weekday = garbage_weekday
+            else:
+                route_weekdays = []
+                if recycling:
+                    route_weekdays.append(recycling_weekday)
+                if food_yard:
+                    route_weekdays.append(food_yard_weekday)
+                # Mixed non-garbage streams may have different routes. Only
+                # claim a holiday when every contributing route is confirmed
+                # and agrees on its usual weekday.
+                if route_weekdays and all(day is not None for day in route_weekdays) and len(set(route_weekdays)) == 1:
+                    route_weekday = route_weekdays[0]
+                else:
+                    route_weekday = None
+            shift_days, holiday_name = _holiday_for_pickup(collection_date, route_weekday)
+            pickups_list.append(Pickup(
                 date=collection_date,
-                garbage=True,
-                recycling=collection_date in recycling_dates,
-                holiday_shift_days=_holiday_for_pickup(collection_date, usual_weekday)[0],
-                holiday_name=_holiday_for_pickup(collection_date, usual_weekday)[1],
-            )
-            for collection_date in sorted(garbage_dates)
+                garbage=garbage,
+                recycling=recycling,
+                holiday_shift_days=shift_days,
+                holiday_name=holiday_name,
+                food_yard=food_yard,
+            ))
+        pickups = tuple(
+            pickups_list
         )
         return SeattleSchedule(prem_code=resolved, pickups=pickups)
     except SeattleProviderError:

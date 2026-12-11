@@ -25,8 +25,8 @@ def provider_responses():
         }),
         response({"calendar": {
             "g": ["11/05/2026", "11/12/2026", "11/19/2026", "11/27/2026", "12/03/2026"],
-            "r": ["11/05/2026", "11/19/2026", "11/27/2026", "12/03/2026"],
-            "f": ["11/05/2026"],
+            "r": ["11/05/2026", "11/19/2026", "11/27/2026", "12/03/2026", "12/10/2026"],
+            "f": ["11/05/2026", "12/17/2026"],
         }}),
     ]
 
@@ -46,7 +46,7 @@ class StubResponse:
 
 
 class SeattleTests(unittest.TestCase):
-    def test_uses_ordered_provider_flow_and_aggregates_only_matching_garbage_dates(self):
+    def test_unions_all_actual_service_dates_without_an_extra_request(self):
         bodies = provider_responses()
         requests = []
 
@@ -59,10 +59,12 @@ class SeattleTests(unittest.TestCase):
         self.assertEqual(result.prem_code, "synthetic-prem")
         self.assertEqual([pickup.date for pickup in result.pickups], [
             date(2026, 11, 5), date(2026, 11, 12), date(2026, 11, 19),
-            date(2026, 11, 27), date(2026, 12, 3),
+            date(2026, 11, 27), date(2026, 12, 3), date(2026, 12, 10),
+            date(2026, 12, 17),
         ])
-        self.assertEqual([pickup.recycling for pickup in result.pickups], [True, False, True, True, True])
-        self.assertTrue(all(pickup.garbage for pickup in result.pickups))
+        self.assertEqual([pickup.garbage for pickup in result.pickups], [True, True, True, True, True, False, False])
+        self.assertEqual([pickup.recycling for pickup in result.pickups], [True, False, True, True, True, True, False])
+        self.assertEqual([pickup.food_yard for pickup in result.pickups], [True, False, False, False, False, False, True])
         self.assertEqual(len(requests), 5)
         self.assertTrue(all(timeout > 0 for _, timeout in requests))
         self.assertEqual([request.full_url.rsplit("/", 1)[-1] for request, _ in requests], [
@@ -70,6 +72,11 @@ class SeattleTests(unittest.TestCase):
         ])
         self.assertNotIn("Synthetic Test Address", repr(result))
         self.assertEqual(bodies, [])
+
+    def test_legacy_positional_pickup_constructor_keeps_holiday_fields(self):
+        pickup = seattle.Pickup(date(2026, 1, 1), True, False, 1, "New Year’s Day")
+        self.assertEqual(pickup.holiday_name, "New Year’s Day")
+        self.assertFalse(pickup.food_yard)
 
     def test_attributes_thanksgiving_only_when_regular_weekday_is_confirmed(self):
         bodies = provider_responses()
