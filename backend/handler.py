@@ -15,6 +15,7 @@ NAMESPACE = "WastePickup"
 LEGACY_NAMESPACE = "WasteReminder"
 KEY = "state"
 COMPLETE_EVENT = "waste-reminder:complete"
+SETTINGS_EVENT = "waste-reminder:settings"
 TICK_EVENT = "refresh-waste-reminders"
 USER_EVENT = "Alexa.Presentation.APL.UserEvent"
 INSTALLED = "Alexa.DataStore.PackageManager.UsagesInstalled"
@@ -185,6 +186,11 @@ def lambda_handler(event, _context):
                     }],
                 }]
         return response
+    if request_type == USER_EVENT and args == [SETTINGS_EVENT]:
+        # Reuse LaunchRequest's silent settings path, including its capability
+        # and entitlement checks. This event only opens the screen; it does not
+        # read the device address or change settings.
+        return settings_event(app, {"type": "LaunchRequest"}, system, user_id, device_id, now)
     if request_type in {"LaunchRequest", "IntentRequest", USER_EVENT}:
         return settings_event(app, request, system, user_id, device_id, now)
     return silent(request_type)

@@ -32,6 +32,25 @@ class WidgetLayoutTests(unittest.TestCase):
         self.assertEqual(self.root["backgroundColor"], "${status == 'active' ? '#7A1F12' : '#233647'}")
         self.assertIn("reminder.recycling", active_title["text"])
 
+    def test_settings_is_a_visible_accessible_tap_with_expected_event(self):
+        header = next(node for node in self.components if node.get("type") == "Container" and node.get("direction") == "row")
+        settings = next(node for node in header["items"] if node.get("accessibilityLabel") == "Settings")
+        command, = settings["onPress"]
+
+        self.assertEqual(settings["type"], "TouchWrapper")
+        self.assertEqual(settings["role"], "button")
+        self.assertGreaterEqual(int(settings["height"].removesuffix("dp")), 44)
+        self.assertEqual(settings["display"], "${status == 'active' ? 'none' : 'normal'}")
+        self.assertEqual(command["type"], "SendEvent")
+        self.assertEqual(command["arguments"], ["waste-reminder:settings"])
+        self.assertEqual(command["flags"]["interactionMode"], "STANDARD")
+        self.assertEqual(settings["item"]["item"]["text"], "Settings")
+
+    def test_manifest_version_is_1_3_0(self):
+        manifest = json.loads(Path("skill-package/dataStorePackages/waste-reminder/manifest.json").read_text())
+
+        self.assertEqual(manifest["manifest"]["version"], "1.3.0")
+
     def test_holiday_notice_is_bound_for_every_status(self):
         holiday = next(node for node in self.components if node["type"] == "Text" and node.get("text") == "${reminder.holidayText}")
 

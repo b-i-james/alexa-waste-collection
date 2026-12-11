@@ -140,6 +140,58 @@ class WidgetTests(unittest.TestCase):
         self.assertEqual(args[3].tzinfo, handler.timezone.utc)
         service.return_value.mark_done.assert_not_called()
 
+    def test_widget_settings_opens_launch_settings_without_speech_or_mutation(self):
+        event = deepcopy(USER_EVENT)
+        event["context"]["System"]["device"] = {
+            "deviceId": "test-device",
+            "supportedInterfaces": {"Alexa.Presentation.APL": {}},
+        }
+        event["context"]["System"]["apiAccessToken"] = "fixture-token"
+        event["request"]["arguments"] = [handler.SETTINGS_EVENT]
+        with (
+            patch.dict(os.environ, {"ALEXA_SKILL_ID": "test-skill", "WASTE_TABLE_NAME": "fixture"}),
+            patch.object(handler, "service") as service,
+            patch.object(handler, "refresh_entitlement") as refresh,
+            patch.object(handler.settings, "device_address") as device_address,
+        ):
+            result = handler.lambda_handler(event, None)
+
+        refresh.assert_called_once()
+        service.return_value.settings.assert_called_once()
+        service.return_value.save_address.assert_not_called()
+        service.return_value.save_preferences.assert_not_called()
+        service.return_value.clear_settings.assert_not_called()
+        device_address.assert_not_called()
+        response = result["response"]
+        self.assertNotIn("outputSpeech", response)
+        directive, = response["directives"]
+        self.assertEqual(directive["type"], "Alexa.Presentation.APL.RenderDocument")
+        self.assertEqual(directive["token"], handler.settings.TOKEN)
+
+    def test_widget_settings_requires_apl_and_exact_argument(self):
+        event = deepcopy(USER_EVENT)
+        event["context"]["System"]["device"] = {"deviceId": "test-device", "supportedInterfaces": {}}
+        event["request"]["arguments"] = [handler.SETTINGS_EVENT]
+        with (
+            patch.dict(os.environ, {"ALEXA_SKILL_ID": "test-skill", "WASTE_TABLE_NAME": "fixture"}),
+            patch.object(handler, "service") as service,
+            patch.object(handler, "refresh_entitlement") as refresh,
+        ):
+            result = handler.lambda_handler(event, None)
+        refresh.assert_called_once()
+        self.assertEqual(result, {"version": "1.0", "response": {"shouldEndSession": True}})
+        service.return_value.settings.assert_not_called()
+
+        event["context"]["System"]["device"]["supportedInterfaces"] = {"Alexa.Presentation.APL": {}}
+        event["request"]["arguments"] = [handler.SETTINGS_EVENT, "unexpected"]
+        with (
+            patch.dict(os.environ, {"ALEXA_SKILL_ID": "test-skill", "WASTE_TABLE_NAME": "fixture"}),
+            patch.object(handler, "service") as service,
+        ):
+            result = handler.lambda_handler(event, None)
+        self.assertEqual(result, {"version": "1.0", "response": {"shouldEndSession": True}})
+        service.return_value.settings.assert_not_called()
+
     def test_device_delivery_excludes_unregistered_and_failed_targets(self):
         with patch.object(handler, "datastore_update", return_value=[
             {"deviceId": "first", "type": "SUCCESS"},
