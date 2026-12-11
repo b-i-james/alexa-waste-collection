@@ -58,6 +58,7 @@ def device_address(system):
 class Subscription:
     paid_until: str | None = None
     purchasable: bool = False
+    mode_supported: bool = False
 
 
 def verify_subscription(system, product_id, now):
@@ -78,10 +79,10 @@ def verify_subscription(system, product_id, now):
         if expiry.tzinfo is None:
             raise ValueError("Amazon did not return a valid subscription expiry.")
         if expiry > now:
-            return Subscription(paid_until=expiry.isoformat())
+            return Subscription(paid_until=expiry.isoformat(), mode_supported=True)
     elif item.get("entitled") != "NOT_ENTITLED":
         raise ValueError("Amazon did not return a valid subscription status.")
-    return Subscription(purchasable=item.get("purchasable") == "PURCHASABLE")
+    return Subscription(purchasable=item.get("purchasable") == "PURCHASABLE", mode_supported=True)
 
 
 def render(data):

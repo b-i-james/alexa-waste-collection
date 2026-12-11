@@ -24,7 +24,10 @@
         {
           "name": "SetupCollectionIntent",
           "slots": [
-            {"name": "country", "type": "AMAZON.Country"}
+            {
+              "name": "country",
+              "type": "AMAZON.Country"
+            }
           ],
           "samples": [
             "set up collection service",
@@ -45,6 +48,32 @@
           "name": "PickupRoutineIntent",
           "samples": [
             "run the pickup day check"
+          ]
+        },
+        {
+          "name": "BuySubscriptionIntent",
+          "samples": [
+            "buy garbage day subscription",
+            "buy the garbage day subscription",
+            "subscribe to garbage day",
+            "get garbage day subscription"
+          ]
+        },
+        {
+          "name": "CancelSubscriptionIntent",
+          "samples": [
+            "cancel my garbage day subscription",
+            "cancel the garbage day subscription",
+            "cancel garbage day subscription"
+          ]
+        },
+        {
+          "name": "RefundSubscriptionIntent",
+          "samples": [
+            "refund garbage day subscription",
+            "refund my garbage day subscription",
+            "return garbage day subscription",
+            "get a refund for garbage day subscription"
           ]
         }
       ],

@@ -101,6 +101,12 @@ def silent(request_type):
     return {"version": "1.0", "response": response}
 
 
+def speak(text):
+    return {"version": "1.0", "response": {
+        "outputSpeech": {"type": "PlainText", "text": text}, "shouldEndSession": True,
+    }}
+
+
 def refresh_entitlement(app, system, user_id, now):
     product = os.getenv("WASTE_PRODUCT_ID")
     if product and not app.self_hosted and system.get("apiAccessToken"):
@@ -118,8 +124,23 @@ def settings_event(app, request, system, user_id, device_id, now, *, notice=""):
     alert_only = False
     product = os.getenv("WASTE_PRODUCT_ID")
     commerce_enabled = bool(product and system.get("apiAccessToken")) and not app.self_hosted
+    display = "Alexa.Presentation.APL" in system.get("device", {}).get("supportedInterfaces", {})
     if request["type"] in {"LaunchRequest", "IntentRequest"}:
         intent = request.get("intent", {})
+        name = intent.get("name")
+        if name in {"AMAZON.CancelIntent", "AMAZON.StopIntent"}:
+            return silent(request["type"])
+        if name == "AMAZON.HelpIntent":
+            return speak("Open Garbage Day on an Echo Show to set up your collection schedule and reminders. You can also ask to buy or cancel the Garbage Day subscription.")
+        if name in {"BuySubscriptionIntent", "CancelSubscriptionIntent", "RefundSubscriptionIntent"}:
+            offer = refresh_entitlement(app, system, user_id, now) if commerce_enabled else None
+            buying = name == "BuySubscriptionIntent"
+            if offer and ((buying and offer.purchasable) or (not buying and offer.mode_supported)):
+                return {"version": "1.0", "response": {
+                    "directives": [commerce.directive("Buy" if buying else "Cancel", product)],
+                    "shouldEndSession": True,
+                }}
+            return speak("Subscription options are unavailable right now. Please try again later.")
         alert_only = intent.get("name") == "ShowReminderIntent"
         if intent.get("name") == "SetupCollectionIntent":
             country = intent.get("slots", {}).get("country", {}).get("value")
@@ -135,11 +156,19 @@ def settings_event(app, request, system, user_id, device_id, now, *, notice=""):
                 if country:
                     app.edit_setup(user_id, device_id, step="country", choice="US")
         refresh_entitlement(app, system, user_id, now)
-        if "Alexa.Presentation.APL" not in system.get("device", {}).get("supportedInterfaces", {}):
-            return silent(request["type"])
+        if not display:
+            if alert_only:
+                return silent(request["type"])
+            return speak("Open Garbage Day on an Echo Show to set up your collection schedule and reminders.")
     elif request["type"] == "Connections.Response":
         if not commerce_enabled or not commerce.valid_response(request, product):
-            return silent("LaunchRequest")
+            notice = "The subscription request could not be completed. Open Garbage Day settings on an Echo Show to continue."
+            if not display:
+                return speak(notice)
+            data = app.settings(user_id, device_id, now, notice)
+            result = settings.render(data | {"alertOnly": False, "addressIssue": "", "purchaseAvailable": False, "subscriptionManageable": False})
+            result["response"]["outputSpeech"] = {"type": "PlainText", "text": notice}
+            return result
         offer = refresh_entitlement(app, system, user_id, now)
         if offer is not None:
             try:
@@ -150,8 +179,8 @@ def settings_event(app, request, system, user_id, device_id, now, *, notice=""):
             notice = "Done sync is on across your Echo Shows."
         else:
             notice = commerce.response_outcome(request, product)
-        if "Alexa.Presentation.APL" not in system.get("device", {}).get("supportedInterfaces", {}):
-            return silent("LaunchRequest")
+        if not display:
+            return speak(notice + " Open Garbage Day on an Echo Show to continue.")
     elif request.get("token") == settings.TOKEN:
         args = request.get("arguments", [])
         if not args:
@@ -226,11 +255,14 @@ def settings_event(app, request, system, user_id, device_id, now, *, notice=""):
     data = app.settings(user_id, device_id, now, notice)
     if alert_only and data["status"] != "active":
         return silent(request["type"])
-    return settings.render(data | {
+    result = settings.render(data | {
         "alertOnly": alert_only, "addressIssue": address_issue,
         "purchaseAvailable": bool(commerce_enabled and data.get("purchaseAvailable")),
         "subscriptionManageable": bool(commerce_enabled and data.get("premium")),
     })
+    if request["type"] == "Connections.Response":
+        result["response"]["outputSpeech"] = {"type": "PlainText", "text": notice}
+    return result
 
 
 def operator_handler(event, _context):
@@ -354,6 +386,9 @@ def lambda_handler(event, _context):
         # Reuse LaunchRequest's silent settings path, including its capability
         # and entitlement checks. This event only opens the screen; it does not
         # read the device address or change settings.
+        if "Alexa.Presentation.APL" not in system.get("device", {}).get("supportedInterfaces", {}):
+            refresh_entitlement(app, system, user_id, now)
+            return silent(request_type)
         paired = widget_test.pair_from_settings(app, user_id, device_id, now)
         notice = "This Show is paired for test reminders." if paired else ""
         return settings_event(app, {"type": "LaunchRequest"}, system, user_id, device_id, now, notice=notice)

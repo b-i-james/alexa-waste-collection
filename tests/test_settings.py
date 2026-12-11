@@ -132,3 +132,58 @@ class AlexaSetupTests(unittest.TestCase):
             app.settings.return_value = {"status": "completed", "pickupId": "2026-12-10"}
             response = handler.settings_event(app, request, self.system, "user", "device", self.now)["response"]
             self.assertEqual(response, {"shouldEndSession": True})
+
+class VoiceCommerceTests(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime(2026, 12, 10, tzinfo=timezone.utc)
+        self.product = "amzn1.adg.product.fixture"
+        self.system = {"device": {"deviceId": "fixture", "supportedInterfaces": {}}, "apiAccessToken": "token"}
+        self.app = Mock(self_hosted=False)
+        self.app.settings.return_value = {"status": "idle", "premium": False}
+
+    def intent(self, name):
+        return {"type": "IntentRequest", "intent": {"name": name}}
+
+    def test_voice_buy_and_cancel_use_amazon_flows(self):
+        with patch.dict(os.environ, {"WASTE_PRODUCT_ID": self.product}), patch.object(
+            settings, "verify_subscription", return_value=settings.Subscription(purchasable=True, mode_supported=True),
+        ):
+            for name, action in (("BuySubscriptionIntent", "Buy"), ("CancelSubscriptionIntent", "Cancel"), ("RefundSubscriptionIntent", "Cancel")):
+                with self.subTest(name=name):
+                    result = handler.settings_event(self.app, self.intent(name), self.system, "user", "device", self.now)
+                    self.assertEqual(result["response"]["directives"], [commerce.directive(action, self.product)])
+
+    def test_unavailable_voice_purchase_and_help_are_spoken(self):
+        with patch.dict(os.environ, {"WASTE_PRODUCT_ID": ""}):
+            for name in ("BuySubscriptionIntent", "AMAZON.HelpIntent", "SetupCollectionIntent"):
+                with self.subTest(name=name):
+                    response = handler.settings_event(self.app, self.intent(name), self.system, "user", "device", self.now)["response"]
+                    self.assertTrue(response["outputSpeech"]["text"])
+            for name in ("AMAZON.CancelIntent", "AMAZON.StopIntent", "ShowReminderIntent"):
+                self.assertNotIn("outputSpeech", handler.settings_event(self.app, self.intent(name), self.system, "user", "device", self.now)["response"])
+
+    def test_failed_callback_has_recovery_for_display_and_voice(self):
+        request = {"type": "Connections.Response", "name": "Buy", "token": commerce.directive("Buy", self.product)["token"], "status": {"code": "500"}, "payload": {}}
+        with patch.dict(os.environ, {"WASTE_PRODUCT_ID": self.product}):
+            voice = handler.settings_event(self.app, request, self.system, "user", "device", self.now)["response"]
+            self.assertIn("could not", voice["outputSpeech"]["text"].lower())
+            display = self.system | {"device": {"supportedInterfaces": {"Alexa.Presentation.APL": {}}}}
+            visual = handler.settings_event(self.app, request, display, "user", "device", self.now)["response"]
+            self.assertEqual(visual["directives"][0]["type"], "Alexa.Presentation.APL.RenderDocument")
+            self.assertIn("could not", self.app.settings.call_args.args[3].lower())
+
+    def test_cancel_refund_obey_purchase_mode_gate(self):
+        item = {"productId": self.product, "type": "SUBSCRIPTION", "entitled": "NOT_ENTITLED", "purchaseMode": "TEST"}
+        with patch.dict(os.environ, {"WASTE_PRODUCT_ID": self.product, "WASTE_ALLOW_TEST_ISP": "false"}), patch.object(settings, "alexa_get", return_value=item):
+            result = handler.settings_event(self.app, self.intent("RefundSubscriptionIntent"), self.system, "user", "device", self.now)
+            self.assertNotIn("directives", result["response"])
+            with patch.dict(os.environ, {"WASTE_ALLOW_TEST_ISP": "true"}):
+                result = handler.settings_event(self.app, self.intent("RefundSubscriptionIntent"), self.system, "user", "device", self.now)
+                self.assertEqual(result["response"]["directives"][0]["name"], "Cancel")
+
+    def test_voice_callback_continues_without_claiming_unverified_purchase(self):
+        request = {"type": "Connections.Response", "name": "Buy", "token": commerce.directive("Buy", self.product)["token"], "status": {"code": "200"}, "payload": {"productId": self.product, "purchaseResult": "ACCEPTED"}}
+        with patch.dict(os.environ, {"WASTE_PRODUCT_ID": self.product}), patch.object(settings, "verify_subscription", return_value=settings.Subscription()):
+            response = handler.settings_event(self.app, request, self.system, "user", "device", self.now)["response"]
+            self.assertIn("continue", response["outputSpeech"]["text"].lower())
+            self.assertNotIn("sync is on", response["outputSpeech"]["text"].lower())
