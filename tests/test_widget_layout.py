@@ -43,23 +43,48 @@ class WidgetLayoutTests(unittest.TestCase):
         self.assertIn("!setup", self.text["emptyTitle"]["display"])
         address = self.buttons["setAddress"]
         self.assertIn("&& setup", address["display"])
-        self.assertEqual(address["onPress"][0]["arguments"], ["waste-reminder:settings"])
+        self.assertEqual(address["onPress"][0]["commands"][1]["arguments"], ["waste-reminder:settings"])
 
     def test_gear_is_available_and_touch_targets_are_large(self):
-        gear = next(item for item in self.header["items"] if item.get("accessibilityLabel") == "Settings")
+        gear = next(item for item in self.header["items"] if item.get("accessibilityLabel", "").startswith("${settingsOpening"))
         self.assertNotIn("display", gear)
-        self.assertEqual(gear["onPress"][0]["flags"]["interactionMode"], "STANDARD")
-        self.assertEqual(gear["onPress"][0]["arguments"], ["waste-reminder:settings"])
+        self.assertEqual(gear["onPress"][0]["commands"][1]["flags"]["interactionMode"], "STANDARD")
+        self.assertEqual(gear["onPress"][0]["commands"][1]["arguments"], ["waste-reminder:settings"])
         self.assertEqual(gear["accessibilityHint"], "Open Garbage Day settings")
         self.assertGreaterEqual(int(gear["width"].removesuffix("dp")), 48)
         for item in [gear, *self.buttons.values()]:
             self.assertEqual(item["role"], "button")
             self.assertGreaterEqual(int(item["height"].removesuffix("dp")), 48)
 
+    def test_settings_taps_show_local_feedback_and_reset_on_independent_sequencer(self):
+        gear = next(item for item in self.header["items"] if item.get("accessibilityLabel", "").startswith("${settingsOpening"))
+        address = self.buttons["setAddress"]
+        for control in (gear, address):
+            self.assertEqual(control["disabled"], "${settingsOpening}")
+            immediate, timeout = control["onPress"]
+            self.assertEqual(immediate["type"], "Sequential")
+            set_open, send_event = immediate["commands"]
+            self.assertEqual(set_open["type"], "SetValue")
+            self.assertEqual(set_open["componentId"], "wasteReminder")
+            self.assertEqual(set_open["property"], "settingsOpening")
+            self.assertTrue(set_open["when"].endswith("!settingsOpening}"))
+            self.assertEqual(send_event["type"], "SendEvent")
+            self.assertEqual(send_event["arguments"], ["waste-reminder:settings"])
+            self.assertEqual(send_event["flags"]["interactionMode"], "STANDARD")
+            self.assertEqual(timeout["sequencer"], "settingsFeedbackTimeout")
+            self.assertEqual(timeout["commands"][0], {"type": "Idle", "delay": 5000})
+            self.assertEqual(timeout["commands"][1]["value"], False)
+        self.assertIn("Opening settings…", address["item"]["item"]["text"])
+        self.assertIn("Opening\\u2026", json.dumps(gear["item"]))
+        serialized = json.dumps(self.document)
+        self.assertNotIn("EditText", serialized)
+        for command in ("Speak", "PlayMedia"):
+            self.assertNotIn(command, serialized)
+
     def test_manifest_and_widget_use_garbage_day_branding(self):
         manifest = json.loads((PACKAGE / "manifest.json").read_text())
         self.assertEqual(manifest["manifest"]["id"], "waste-reminder")
-        self.assertEqual(manifest["manifest"]["version"], "1.7.0")
+        self.assertEqual(manifest["manifest"]["version"], "1.7.1")
         metadata = manifest["publishingInformation"]["locales"]["en-US"][0]["metadata"]
         self.assertEqual(metadata["name"], "Garbage Day")
         brand = self.header["items"][0]

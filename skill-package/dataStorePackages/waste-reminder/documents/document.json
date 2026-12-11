@@ -65,6 +65,11 @@
           {
             "name": "hasBinArt",
             "value": "${reminder.binStages && (reminder.binStages.trash || reminder.binStages.recycling || reminder.binStages.foodYard)}"
+          },
+          {
+            "name": "settingsOpening",
+            "value": false,
+            "type": "boolean"
           }
         ],
         "width": "100%",
@@ -96,20 +101,48 @@
                 },
                 {
                   "type": "TouchWrapper",
-                  "accessibilityLabel": "Settings",
+                  "accessibilityLabel": "${settingsOpening ? 'Opening settings' : 'Settings'}",
                   "accessibilityHint": "Open Garbage Day settings",
                   "role": "button",
                   "width": "48dp",
                   "height": "48dp",
                   "onPress": [
                     {
-                      "type": "SendEvent",
-                      "arguments": [
-                        "waste-reminder:settings"
-                      ],
-                      "flags": {
-                        "interactionMode": "STANDARD"
-                      }
+                      "type": "Sequential",
+                      "commands": [
+                        {
+                          "type": "SetValue",
+                          "componentId": "wasteReminder",
+                          "property": "settingsOpening",
+                          "value": true,
+                          "when": "${!settingsOpening}"
+                        },
+                        {
+                          "type": "SendEvent",
+                          "arguments": [
+                            "waste-reminder:settings"
+                          ],
+                          "flags": {
+                            "interactionMode": "STANDARD"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Sequential",
+                      "sequencer": "settingsFeedbackTimeout",
+                      "commands": [
+                        {
+                          "type": "Idle",
+                          "delay": 5000
+                        },
+                        {
+                          "type": "SetValue",
+                          "componentId": "wasteReminder",
+                          "property": "settingsOpening",
+                          "value": false
+                        }
+                      ]
                     }
                   ],
                   "item": {
@@ -125,13 +158,33 @@
                       "alignItems": "center",
                       "justifyContent": "center",
                       "item": {
-                        "type": "VectorGraphic",
-                        "source": "SettingsGear",
-                        "width": "24dp",
-                        "height": "24dp"
+                        "type": "Container",
+                        "width": "100%",
+                        "height": "100%",
+                        "alignItems": "center",
+                        "justifyContent": "center",
+                        "items": [
+                          {
+                            "type": "VectorGraphic",
+                            "source": "SettingsGear",
+                            "width": "24dp",
+                            "height": "24dp",
+                            "display": "${!settingsOpening ? 'normal' : 'none'}"
+                          },
+                          {
+                            "type": "Text",
+                            "text": "Opening…",
+                            "fontSize": "10dp",
+                            "fontWeight": "600",
+                            "color": "#F1F6F3",
+                            "maxLines": 1,
+                            "display": "${settingsOpening ? 'normal' : 'none'}"
+                          }
+                        ]
                       }
                     }
-                  }
+                  },
+                  "disabled": "${settingsOpening}"
                 }
               ]
             },
@@ -406,20 +459,48 @@
                   "type": "TouchWrapper",
                   "id": "setAddress",
                   "display": "${!active && !done && !scheduled && setup ? 'normal' : 'none'}",
-                  "accessibilityLabel": "Set collection address",
+                  "accessibilityLabel": "${settingsOpening ? 'Opening settings' : 'Set collection address'}",
                   "role": "button",
                   "width": "100%",
                   "height": "56dp",
                   "shrink": 0,
                   "onPress": [
                     {
-                      "type": "SendEvent",
-                      "arguments": [
-                        "waste-reminder:settings"
-                      ],
-                      "flags": {
-                        "interactionMode": "STANDARD"
-                      }
+                      "type": "Sequential",
+                      "commands": [
+                        {
+                          "type": "SetValue",
+                          "componentId": "wasteReminder",
+                          "property": "settingsOpening",
+                          "value": true,
+                          "when": "${!settingsOpening}"
+                        },
+                        {
+                          "type": "SendEvent",
+                          "arguments": [
+                            "waste-reminder:settings"
+                          ],
+                          "flags": {
+                            "interactionMode": "STANDARD"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "Sequential",
+                      "sequencer": "settingsFeedbackTimeout",
+                      "commands": [
+                        {
+                          "type": "Idle",
+                          "delay": 5000
+                        },
+                        {
+                          "type": "SetValue",
+                          "componentId": "wasteReminder",
+                          "property": "settingsOpening",
+                          "value": false
+                        }
+                      ]
                     }
                   ],
                   "item": {
@@ -432,7 +513,7 @@
                       "type": "Text",
                       "id": "setAddressLabel",
                       "width": "100%",
-                      "text": "Set collection address",
+                      "text": "${settingsOpening ? 'Opening settings…' : 'Set collection address'}",
                       "fontSize": "20dp",
                       "fontWeight": "700",
                       "color": "#142620",
@@ -441,7 +522,8 @@
                       "textAlign": "center",
                       "textAlignVertical": "center"
                     }
-                  }
+                  },
+                  "disabled": "${settingsOpening}"
                 }
               ]
             },
