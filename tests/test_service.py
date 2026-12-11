@@ -199,6 +199,20 @@ class ServiceTests(unittest.TestCase):
             "trash": "Garbage", "recycling": "Blue Cart", "foodYard": "Organics",
         })
 
+    def test_calendar_fields_bounds_provider_input_and_saved_horizon(self):
+        today = ACTIVE.date()
+        normal = service.seattle.Pickup(today, True, False)
+        too_many = SimpleNamespace(pickups=(normal,) * (service.MAX_PROVIDER_PICKUPS + 1))
+        with self.assertRaisesRegex(ValueError, "supported number of pickups"):
+            service.calendar_fields(too_many, ACTIVE)
+        schedule = SimpleNamespace(pickups=(
+            normal,
+            service.seattle.Pickup(today + timedelta(days=367), True, False),
+            service.seattle.Pickup(today - timedelta(days=36), True, False),
+        ))
+        self.assertEqual([row["date"] for row in service.calendar_fields(schedule, ACTIVE)["pickups"]],
+                         [today.isoformat()])
+
     def test_pickup_routine_uses_actual_local_pickup_day_and_existing_acknowledgement(self):
         self.assertEqual(self.app.pickup_routine(USER, FIRST, PICKUP_DAY),
                          "Don't forget to take out the trash and recycling!")

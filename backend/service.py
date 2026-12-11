@@ -17,6 +17,10 @@ LOGGER.setLevel(logging.INFO)
 DELIVERY_RECEIPT_PREFIX = "WastePickup:"
 COMPLETION_LOCK_ATTEMPTS = 6
 COMPLETION_LOCK_RETRY_SECONDS = 0.125
+CALENDAR_HISTORY_DAYS = 35
+CALENDAR_FUTURE_DAYS = 366
+MAX_CALENDAR_ROWS = CALENDAR_HISTORY_DAYS + CALENDAR_FUTURE_DAYS + 1
+MAX_PROVIDER_PICKUPS = 1_000
 
 
 class LifecycleBusy(RuntimeError):
@@ -100,19 +104,24 @@ def widget_state(record, device_id, now, *, self_hosted=False):
 
 
 def calendar_fields(schedule, now, previous_rows=(), *, timezone=ZONE):
+    local = now.astimezone(timezone)
+    today = local.date()
+    earliest_history = today - timedelta(days=CALENDAR_HISTORY_DAYS)
+    latest_pickup = today + timedelta(days=CALENDAR_FUTURE_DAYS)
+    if len(schedule.pickups) > MAX_PROVIDER_PICKUPS:
+        raise ValueError("Collection calendar exceeds the supported number of pickups.")
     rows_by_date = {}
     for pickup in schedule.pickups:
+        if not earliest_history <= pickup.date <= latest_pickup:
+            continue
         row = {"date": pickup.date.isoformat(), "garbage": bool(pickup.garbage),
                "recycling": bool(pickup.recycling), "foodYard": bool(pickup.food_yard)}
         if pickup.holiday_shift_days:
             row["holidayShiftDays"] = pickup.holiday_shift_days
             if pickup.holiday_name:
-                row["holidayName"] = pickup.holiday_name
+                row["holidayName"] = pickup.holiday_name[:80]
         rows_by_date[row["date"]] = row
-    local = now.astimezone(timezone)
-    today = local.date()
     upcoming_from = today + timedelta(days=int(local.time() >= time(9)))
-    earliest_history = today - timedelta(days=35)
     for old in previous_rows:
         old_date = date.fromisoformat(old["date"])
         if earliest_history <= old_date < upcoming_from:
@@ -122,6 +131,8 @@ def calendar_fields(schedule, now, previous_rows=(), *, timezone=ZONE):
                 "foodYard": bool(old.get("foodYard", False)),
             })
     rows = sorted(rows_by_date.values(), key=lambda row: row["date"])
+    if len(rows) > MAX_CALENDAR_ROWS:
+        raise ValueError("Collection calendar exceeds the supported date horizon.")
     result = {
         "pickups": rows,
         "calendarCheckedAt": now.isoformat(),
