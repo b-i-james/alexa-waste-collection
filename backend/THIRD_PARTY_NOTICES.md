@@ -24,3 +24,8 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+The New York City adapter in `us_sources.py` is adapted from `nyc_gov.py`
+at the same upstream commit and is covered by the MIT license above. It uses
+only the three collection streams supported by this application.
+The Pittsburgh adapter is likewise adapted from `pgh_st.py` at that commit.
