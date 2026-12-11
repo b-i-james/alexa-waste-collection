@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
-# Import a development package. An optional argument targets an existing skill.
+# Import a development package. Use --paid-store before the optional existing skill ID.
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
 mkdir -p .local
-python3 scripts/package.py
+skill_zip=dist/skill-package.zip
+if [[ ${1:-} == --paid-store ]]; then
+  shift
+  python3 scripts/package.py --paid-store
+  skill_zip=dist/skill-package-paid.zip
+else
+  python3 scripts/package.py
+fi
 
 # Keep the presigned URL in process memory and out of command output.
 if ! upload_json=$(ask smapi create-upload-url 2>.local/smapi-error.log); then
@@ -12,7 +19,7 @@ if ! upload_json=$(ask smapi create-upload-url 2>.local/smapi-error.log); then
   exit 1
 fi
 url=$(jq -er '.uploadUrl' <<<"$upload_json")
-curl --fail --silent --output /dev/null --upload-file dist/skill-package.zip "$url"
+curl --fail --silent --output /dev/null --upload-file "$skill_zip" "$url"
 if [[ $# -eq 0 ]]; then
   action=(create-skill-package)
 else
