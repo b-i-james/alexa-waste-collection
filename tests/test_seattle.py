@@ -139,6 +139,44 @@ class SeattleTests(unittest.TestCase):
         self.assertEqual(len(calls), 4)
         self.assertNotIn("findaddress", " ".join(calls))
 
+    def test_rejects_malformed_prem_code_before_provider_calls(self):
+        calls = []
+
+        def opener(request, timeout):
+            calls.append(request)
+            return StubResponse(b"{}")
+
+        for invalid in ("", "prem code", "prem/../../code", "x" * 65):
+            with self.subTest(prem_code=invalid):
+                with self.assertRaises(seattle.SeattleProviderError):
+                    seattle.get_collections(prem_code=invalid, opener=opener)
+        self.assertEqual(calls, [])
+
+    def test_rejects_oversized_and_out_of_horizon_calendar_lists(self):
+        def get_with_calendar(dates):
+            bodies = provider_responses()
+            calendar = json.loads(bodies[-1])
+            calendar["calendar"]["g"] = dates
+            bodies[-1] = response(calendar)
+
+            def opener(request, timeout):
+                return StubResponse(bodies.pop(0))
+
+            return seattle.get_collections("Synthetic Test Address", opener=opener)
+
+        too_many = [date.today().strftime("%m/%d/%Y")] * (seattle.MAX_CALENDAR_ROWS + 1)
+        with self.assertRaises(seattle.SeattleProviderError):
+            get_with_calendar(too_many)
+
+        outside_horizon = (date.today() + seattle.timedelta(days=seattle.CALENDAR_FUTURE_DAYS + 1))
+        with self.assertRaises(seattle.SeattleProviderError):
+            get_with_calendar([outside_horizon.strftime("%m/%d/%Y")])
+
+    def test_rejects_redirects_in_default_opener(self):
+        handler = seattle._RejectRedirects()
+        self.assertIsNone(handler.redirect_request(None, None, 302, "Found", {}, "http://example.invalid"))
+        self.assertIsNone(handler.redirect_request(None, None, 302, "Found", {}, "https://example.invalid"))
+
 
 if __name__ == "__main__":
     unittest.main()

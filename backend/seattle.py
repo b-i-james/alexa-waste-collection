@@ -7,16 +7,42 @@ THIRD_PARTY_NOTICES.md. No supplied address is retained in the returned data.
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.error import URLError
+from urllib.request import (
+    HTTPHandler, HTTPRedirectHandler, HTTPSHandler, Request, build_opener,
+)
 
 
 BASE_URL = "https://myutilities.seattle.gov/rest"
 TIMEOUT_SECONDS = 5
 MAX_RESPONSE_BYTES = 1_000_000
+MAX_CALENDAR_ROWS = 1_000
+CALENDAR_PAST_DAYS = 366
+CALENDAR_FUTURE_DAYS = 366 * 3
+MAX_PREM_CODE_LENGTH = 64
+
+
+class _RejectRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+class _RejectHTTP(HTTPHandler):
+    def http_open(self, req):
+        raise URLError("Seattle provider requires HTTPS")
+
+
+_HTTPS_OPENER = build_opener(_RejectHTTP(), HTTPSHandler(), _RejectRedirects())
+_PREM_CODE = re.compile(r"[A-Za-z0-9_-]{1,64}\Z")
+
+
+def _valid_prem_code(value) -> bool:
+    return isinstance(value, str) and len(value) <= MAX_PREM_CODE_LENGTH and bool(_PREM_CODE.fullmatch(value))
 
 
 class SeattleProviderError(RuntimeError):
@@ -39,7 +65,7 @@ class SeattleSchedule:
     pickups: tuple[Pickup, ...]
 
 
-def _post_json(path: str, payload: dict, *, opener=urlopen, form: bool = False, headers=None):
+def _post_json(path: str, payload: dict, *, opener=None, form: bool = False, headers=None):
     body = urlencode(payload).encode() if form else json.dumps(payload).encode()
     request_headers = dict(headers or {})
     request_headers["Content-Type"] = (
@@ -47,7 +73,7 @@ def _post_json(path: str, payload: dict, *, opener=urlopen, form: bool = False, 
     )
     request = Request(f"{BASE_URL}/{path}", data=body, headers=request_headers)
     try:
-        with opener(request, timeout=TIMEOUT_SECONDS) as response:
+        with (opener or _HTTPS_OPENER.open)(request, timeout=TIMEOUT_SECONDS) as response:
             body = response.read(MAX_RESPONSE_BYTES + 1)
             if len(body) > MAX_RESPONSE_BYTES:
                 raise ValueError("provider response too large")
@@ -74,7 +100,7 @@ def _resolve_prem_code(address: str, *, opener):
     if len(codes) != 1:
         raise ValueError("ambiguous address")
     code, = codes
-    if not isinstance(code, str) or not code:
+    if not _valid_prem_code(code):
         raise ValueError("invalid premises code")
     return code
 
@@ -130,7 +156,7 @@ def get_collections(
     *,
     prem_code: str | None = None,
     regular_weekday: int | None = None,
-    opener=urlopen,
+    opener=None,
 ) -> SeattleSchedule:
     """Fetch actual garbage, recycling, and food/yard dates for one premise.
 
@@ -147,7 +173,7 @@ def get_collections(
                 raise ValueError("address required")
             resolved = _resolve_prem_code(address.strip(), opener=opener)
         else:
-            if not isinstance(prem_code, str) or not prem_code.strip():
+            if not isinstance(prem_code, str) or not _valid_prem_code(prem_code.strip()):
                 raise ValueError("invalid premises code")
             resolved = prem_code.strip()
 
@@ -195,9 +221,16 @@ def get_collections(
         food_yard_dates = set()
         for point, name in service_points.items():
             raw_dates = _required(calendar, point)
-            if not isinstance(raw_dates, list):
+            if not isinstance(raw_dates, list) or len(raw_dates) > MAX_CALENDAR_ROWS:
                 raise ValueError("invalid date list")
             parsed = {datetime.strptime(item, "%m/%d/%Y").date() for item in raw_dates}
+            today = date.today()
+            if any(
+                item < today - timedelta(days=CALENDAR_PAST_DAYS)
+                or item > today + timedelta(days=CALENDAR_FUTURE_DAYS)
+                for item in parsed
+            ):
+                raise ValueError("calendar date outside supported horizon")
             if name == "Garbage":
                 garbage_dates.update(parsed)
             elif name == "Recycle":
