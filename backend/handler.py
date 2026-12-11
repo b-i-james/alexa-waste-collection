@@ -131,7 +131,10 @@ def settings_event(app, request, system, user_id, device_id, now, *, notice=""):
         if name in {"AMAZON.CancelIntent", "AMAZON.StopIntent"}:
             return silent(request["type"])
         if name == "AMAZON.HelpIntent":
-            return speak("Open Garbage Day on an Echo Show to set up your collection schedule and reminders. You can also ask to buy or cancel the Garbage Day subscription.")
+            message = "Open Garbage Day on an Echo Show and tap the gear to set up your collection schedule and reminders."
+            if commerce_enabled:
+                message += " You can also ask to buy or cancel Garbage Day Plus."
+            return speak(message)
         if name in {"BuySubscriptionIntent", "CancelSubscriptionIntent", "RefundSubscriptionIntent"}:
             offer = refresh_entitlement(app, system, user_id, now) if commerce_enabled else None
             buying = name == "BuySubscriptionIntent"
