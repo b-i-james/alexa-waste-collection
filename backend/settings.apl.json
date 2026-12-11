@@ -409,9 +409,18 @@
                         "pendingLabel": "${settings.setupManual ? 'Saving schedule…' : 'Checking service…'}",
                         "eventArguments": "${['settings:setup-save', settings.setupProvider]}",
                         "components": [
-                          "setupField0", "setupField1", "setupField2", "setupField3",
-                          "setupField4", "setupField5", "setupField6", "setupField7",
-                          "setupField8", "setupField9", "setupField10", "setupField11"
+                          "setupField0",
+                          "setupField1",
+                          "setupField2",
+                          "setupField3",
+                          "setupField4",
+                          "setupField5",
+                          "setupField6",
+                          "setupField7",
+                          "setupField8",
+                          "setupField9",
+                          "setupField10",
+                          "setupField11"
                         ],
                         "spacing": "6dp"
                       },
@@ -419,14 +428,18 @@
                         "type": "Action",
                         "when": "${settings.setupStep != 'country'}",
                         "label": "Back",
-                        "eventArguments": ["settings:setup-back"],
+                        "eventArguments": [
+                          "settings:setup-back"
+                        ],
                         "spacing": "4dp"
                       },
                       {
                         "type": "Action",
                         "when": "${settings.addressConfigured}",
                         "label": "Keep current provider",
-                        "eventArguments": ["settings:setup-cancel"],
+                        "eventArguments": [
+                          "settings:setup-cancel"
+                        ],
                         "spacing": "4dp"
                       }
                     ]
@@ -436,14 +449,75 @@
                     "when": "${!settings.alertOnly && !settings.setupStep}",
                     "items": [
                       {
+                        "type": "Container",
+                        "direction": "row",
+                        "height": "56dp",
+                        "alignItems": "center",
+                        "items": [
+                          {
+                            "type": "Text",
+                            "text": "${settings.selfHosted || settings.premium ? '✓' : '🔒'}",
+                            "fontSize": "22dp",
+                            "color": "${settings.selfHosted || settings.premium ? '#BCEFCF' : '#F9CE78'}",
+                            "width": "40dp"
+                          },
+                          {
+                            "type": "Text",
+                            "text": "Sync Done status across all my devices",
+                            "fontSize": "18dp",
+                            "color": "${settings.selfHosted || settings.premium ? '#F5FAF1' : '#B7C7BD'}",
+                            "grow": 1,
+                            "accessibilityLabel": "${settings.premium ? 'Sync Done status across all my devices, on' : 'Sync Done status across all my devices, locked'}"
+                          },
+                          {
+                            "type": "Text",
+                            "when": "${settings.selfHosted && !settings.premium}",
+                            "text": "Available",
+                            "fontSize": "15dp",
+                            "color": "#BCEFCF"
+                          },
+                          {
+                            "type": "Text",
+                            "when": "${settings.premium}",
+                            "text": "On automatically",
+                            "fontSize": "16dp",
+                            "fontWeight": "700",
+                            "color": "#BCEFCF"
+                          }
+                        ],
+                        "when": "${settings.addressConfigured || settings.pickupId}"
+                      },
+                      {
+                        "type": "Action",
+                        "when": "${settings.subscriptionManageable}",
+                        "label": "Manage or cancel subscription",
+                        "pendingLabel": "Opening subscription management…",
+                        "eventArguments": [
+                          "settings:manage"
+                        ],
+                        "spacing": "4dp"
+                      },
+                      {
+                        "type": "Action",
+                        "when": "${!settings.selfHosted && !settings.premium && settings.purchaseAvailable}",
+                        "label": "See subscription offer",
+                        "pendingLabel": "Opening subscription offer…",
+                        "eventArguments": [
+                          "settings:buy"
+                        ],
+                        "spacing": "4dp"
+                      },
+                      {
                         "type": "Action",
                         "label": "Set up or change collection schedule",
-                        "eventArguments": ["settings:setup-start"],
+                        "eventArguments": [
+                          "settings:setup-start"
+                        ],
                         "spacing": "6dp"
                       },
                       {
                         "type": "Container",
-                        "when": "${(settings.addressConfigured || settings.pickupId) && settings.setupProvider == 'manual'}",
+                        "when": "${(settings.addressConfigured || settings.pickupId) && settings.manual}",
                         "direction": "row",
                         "height": "48dp",
                         "alignItems": "center",
@@ -481,19 +555,11 @@
                       },
                       {
                         "type": "Text",
-                        "when": "${!settings.selfHosted && !settings.premium && settings.setupProvider == 'manual'}",
+                        "when": "${!settings.selfHosted && !settings.premium && settings.manual}",
                         "text": "Premium syncs this manual schedule across your devices.",
                         "fontSize": "15dp",
                         "color": "#F5FAF1",
                         "spacing": "2dp"
-                      },
-                      {
-                        "type": "Action",
-                        "when": "${!settings.selfHosted && !settings.premium && settings.setupProvider == 'manual' && settings.purchaseAvailable}",
-                        "label": "See subscription offer",
-                        "pendingLabel": "Opening subscription offer…",
-                        "eventArguments": ["settings:buy"],
-                        "spacing": "4dp"
                       },
                       {
                         "type": "Text",
@@ -562,7 +628,7 @@
                         "spacing": "4dp"
                       },
                       {
-                        "when": "${!environment.disallowEditText}",
+                        "when": "${settings.useSeattleAddress != false}",
                         "type": "Field",
                         "label": "Seattle street address",
                         "hint": "Street number and name",
@@ -570,7 +636,6 @@
                         "limit": 160,
                         "field": "DraftAddress",
                         "draft": "settingsForm",
-                        "when": "${settings.useSeattleAddress != false}",
                         "spacing": "6dp"
                       },
                       {
@@ -602,52 +667,6 @@
                         "spacing": "20dp",
                         "items": [
                           {
-                            "type": "Container",
-                            "direction": "row",
-                            "height": "56dp",
-                            "alignItems": "center",
-                            "items": [
-                              {
-                                "type": "Text",
-                                "text": "${settings.selfHosted || settings.premium ? '✓' : '🔒'}",
-                                "fontSize": "22dp",
-                                "color": "${settings.selfHosted || settings.premium ? '#BCEFCF' : '#F9CE78'}",
-                                "width": "40dp"
-                              },
-                              {
-                                "type": "Text",
-                                "text": "Sync Done status across all my devices",
-                                "fontSize": "18dp",
-                                "color": "${settings.selfHosted || settings.premium ? '#F5FAF1' : '#B7C7BD'}",
-                                "grow": 1,
-                                "accessibilityLabel": "Sync Done status across all my devices"
-                              },
-                              {
-                                "type": "Text",
-                                "when": "${settings.selfHosted && !settings.premium}",
-                                "text": "Available",
-                                "fontSize": "15dp",
-                                "color": "#BCEFCF"
-                              },
-                              {
-                                "type": "Text",
-                                "when": "${settings.premium}",
-                                "text": "On automatically",
-                                "fontSize": "16dp",
-                                "fontWeight": "700",
-                                "color": "#BCEFCF"
-                              }
-                            ]
-                          },
-                          {
-                            "type": "Action",
-                            "when": "${settings.subscriptionManageable}",
-                            "label": "Manage or cancel subscription",
-                            "pendingLabel": "Opening subscription management…",
-                            "eventArguments": ["settings:manage"],
-                            "spacing": "4dp"
-                          },
-                          {
                             "type": "Text",
                             "text": "Reminders and chore rotation",
                             "fontSize": "25dp",
@@ -674,17 +693,9 @@
                           {
                             "type": "Text",
                             "when": "${!settings.selfHosted && !settings.premium}",
-                            "text": "Premium also syncs Done status and manual schedules across your devices.",
+                            "text": "A subscription unlocks custom timing and chore rotation.",
                             "fontSize": "16dp",
                             "color": "#F5FAF1",
-                            "spacing": "4dp"
-                          },
-                          {
-                            "type": "Action",
-                            "when": "${!settings.selfHosted && !settings.premium && settings.purchaseAvailable}",
-                            "label": "See subscription offer",
-                            "pendingLabel": "Opening subscription offer…",
-                            "eventArguments": ["settings:buy"],
                             "spacing": "4dp"
                           },
                           {
