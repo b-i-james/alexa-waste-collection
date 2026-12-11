@@ -19,7 +19,7 @@ Parameters:
     Type: String
     AllowedValues: ['true', 'false']
     Default: 'false'
-    Description: Enable only after WASTE_TABLE_NAME and the new widget are set up.
+    Description: Enable both schedules only after the scheduler handler and state table are ready.
 Conditions:
   RefreshEnabled: !Equals [!Ref EnableRefresh, 'true']
   AlexaProviderConfigEnabled: !Not [!Equals [!Ref ProviderConfigRoleName, '']]
@@ -108,6 +108,22 @@ Resources:
         RetryPolicy:
           MaximumRetryAttempts: 0
           MaximumEventAgeInSeconds: 60
+  CalendarRefresh:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: refresh-calendars
+      GroupName: !Ref SchedulerGroup
+      ScheduleExpression: rate(1 minute)
+      State: !If [RefreshEnabled, ENABLED, DISABLED]
+      FlexibleTimeWindow:
+        Mode: 'OFF'
+      Target:
+        Arn: !Ref SchedulerFunctionArn
+        RoleArn: !Ref SchedulerRoleArn
+        Input: '{"action":"refresh-waste-calendars"}'
+        RetryPolicy:
+          MaximumRetryAttempts: 0
+          MaximumEventAgeInSeconds: 60
 Outputs:
   ProviderConfigKeyArn:
     Condition: ProviderConfigEnabled
@@ -118,3 +134,5 @@ Outputs:
     Value: !Ref SchedulerGroup
   ScheduleName:
     Value: !Ref WidgetRefresh
+  CalendarScheduleName:
+    Value: !Ref CalendarRefresh
