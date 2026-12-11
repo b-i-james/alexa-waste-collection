@@ -45,7 +45,7 @@ class Store:
 class LifecycleTests(unittest.TestCase):
     def setUp(self):
         self.store = Store()
-        self.app = WasteService(self.store, Mock(), widget_tests=True)
+        self.app = WasteService(self.store, Mock(side_effect=lambda devices, state: devices), widget_tests=True)
 
     def test_not_persisted_deletes_personal_data_and_fences_old_callbacks(self):
         old = self.store.get('alice')
@@ -80,7 +80,7 @@ class LifecycleTests(unittest.TestCase):
 
     def test_inflight_request_cannot_write_after_erase_and_reenable(self):
         self.assertTrue(self.app.authorize_request('alice', '2026-12-01T00:00:00Z'))
-        other = WasteService(self.store, Mock(), widget_tests=True)
+        other = WasteService(self.store, Mock(side_effect=lambda devices, state: devices), widget_tests=True)
         other.erase_household('alice')
         other.skill_enabled('alice', '2099-01-01T00:00:00Z')
         self.app.register('alice', 'show', True)
@@ -102,6 +102,50 @@ class LifecycleTests(unittest.TestCase):
         self.app.tick(datetime(2026, 12, 11, 2, tzinfo=timezone.utc))
         self.assertEqual(set(self.store.get('alice')), {'userId', 'revision', 'erased', 'lifecycleAt'})
         self.assertNotIn('target', self.store.get('widget-test-control'))
+
+    def test_failed_echo_cleanup_is_retained_and_retried(self):
+        self.store.records['alice']['devices'] = ['show', 'kitchen']
+        self.app.send_state.side_effect = lambda devices, state: ['show']
+        result = self.app.erase_household('alice')
+        record = self.store.get('alice')
+        self.assertTrue(result)
+        self.assertNotIn('profile', record)
+        self.assertEqual(record['pendingEchoCleanup']['devices'], ['kitchen'])
+        self.app.send_state.side_effect = lambda devices, state: devices
+        self.app.tick(datetime.now(timezone.utc))
+        self.assertNotIn('pendingEchoCleanup', self.store.get('alice'))
+
+    def test_expired_echo_cleanup_is_removed_without_delivery(self):
+        self.app.send_state.side_effect = OSError('offline')
+        self.app.erase_household('alice')
+        self.app.send_state.reset_mock()
+        self.app.tick(datetime(2099, 1, 1, tzinfo=timezone.utc))
+        self.app.send_state.assert_not_called()
+        self.assertNotIn('pendingEchoCleanup', self.store.get('alice'))
+
+    def test_reenable_cancels_pending_echo_cleanup(self):
+        self.app.send_state.side_effect = OSError('offline')
+        self.app.erase_household('alice')
+        self.app.skill_enabled('alice', '2099-01-01T00:00:00Z')
+        self.app.register('alice', 'show', True)
+        self.app.send_state.reset_mock()
+        self.app.tick(datetime(2099, 1, 2, tzinfo=timezone.utc))
+        self.assertNotIn('pendingEchoCleanup', self.store.get('alice'))
+        self.assertFalse(any(call.args[1].get('status') == 'setup' for call in self.app.send_state.call_args_list))
+
+    def test_enable_queued_during_cleanup_wins_before_retry(self):
+        def enable_during_send(devices, state):
+            self.app.skill_enabled('alice', '2099-01-01T00:00:00Z')
+            return []
+
+        self.app.send_state.side_effect = enable_during_send
+        self.app.erase_household('alice')
+        self.assertEqual(self.store.get('alice')['pendingLifecycle']['action'], 'ENABLED')
+        self.app.send_state.reset_mock()
+        self.app.tick(datetime(2099, 1, 2, tzinfo=timezone.utc))
+        self.app.send_state.assert_not_called()
+        self.assertNotIn('pendingEchoCleanup', self.store.get('alice'))
+        self.assertNotIn('erased', self.store.get('alice'))
 
     def test_explicit_delete_replaces_cached_reminder_without_retaining_device(self):
         self.app.erase_household('alice')

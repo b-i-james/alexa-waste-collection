@@ -21,6 +21,7 @@ CALENDAR_HISTORY_DAYS = 35
 CALENDAR_FUTURE_DAYS = 366
 MAX_CALENDAR_ROWS = CALENDAR_HISTORY_DAYS + CALENDAR_FUTURE_DAYS + 1
 MAX_PROVIDER_PICKUPS = 1_000
+ECHO_CLEANUP_TTL = timedelta(days=7)
 
 
 class LifecycleBusy(RuntimeError):
@@ -194,7 +195,6 @@ class WasteService:
         if not lease:
             raise LifecycleBusy("A widget update is in progress. Please retry deletion.")
         try:
-            devices = []
             for _ in range(3):
                 current = self.store.get(user_id)
                 if self.request_user == user_id and not self._request_allowed(current, self.request_time):
@@ -210,8 +210,12 @@ class WasteService:
                 erased = {"userId": user_id, "revision": current["revision"], "erased": True}
                 if event_time or current.get("lifecycleAt"):
                     erased["lifecycleAt"] = event_time or current["lifecycleAt"]
+                if clear_display and current.get("devices"):
+                    erased["pendingEchoCleanup"] = {
+                        "devices": list(dict.fromkeys(current["devices"])),
+                        "expiresAt": (event_at + ECHO_CLEANUP_TTL).isoformat(),
+                    }
                 if self.store.put(current, erased):
-                    devices = current.get("devices", [])
                     break
             else:
                 raise RuntimeError("The household changed during deletion. Please retry.")
@@ -221,11 +225,48 @@ class WasteService:
                 return record
             self.change(widget_test.CONTROL_KEY, unpair)
             if clear_display:
-                for start in range(0, len(devices), 20):
-                    try:
-                        self.send_state(devices[start:start + 20], {"status": "setup", "addressConfigured": False})
-                    except (OSError, ValueError, KeyError):
-                        LOGGER.warning("Could not clear the widget display after household deletion.")
+                return self._drain_echo_cleanup_locked(user_id, datetime.now(timezone.utc))
+            return False
+        finally:
+            self.store.release_delivery(user_id, lease)
+
+    def _drain_echo_cleanup_locked(self, user_id, now):
+        current = self.store.get(user_id)
+        pending = current.get("pendingEchoCleanup")
+        if not current.get("erased") or not pending:
+            return False
+        devices = pending["devices"]
+        if now >= self.lifecycle_time(pending["expiresAt"]):
+            remaining = []
+        else:
+            remaining = []
+            for start in range(0, len(devices), 20):
+                batch = devices[start:start + 20]
+                try:
+                    successful = set(self.send_state(batch, {"status": "setup", "addressConfigured": False}))
+                except (OSError, ValueError, KeyError):
+                    LOGGER.warning("Could not clear the widget display after household deletion.")
+                    successful = set()
+                remaining.extend(device for device in batch if device not in successful)
+        for _ in range(3):
+            current = self.store.get(user_id)
+            if not current.get("erased") or current.get("pendingEchoCleanup") != pending:
+                return bool(current.get("pendingEchoCleanup"))
+            updated = current.copy()
+            if remaining:
+                updated["pendingEchoCleanup"] = pending | {"devices": remaining}
+            else:
+                updated.pop("pendingEchoCleanup", None)
+            if self.store.put(current, updated):
+                return bool(remaining)
+        raise RuntimeError("Could not save Echo cleanup progress.")
+
+    def drain_echo_cleanup(self, user_id, now):
+        lease = self.store.try_acquire_delivery(user_id)
+        if not lease:
+            return True
+        try:
+            return self._drain_echo_cleanup_locked(user_id, now)
         finally:
             self.store.release_delivery(user_id, lease)
 
@@ -280,6 +321,7 @@ class WasteService:
                 if enabled:
                     updated.pop("disabled", None)
                     updated.pop("erased", None)
+                    updated.pop("pendingEchoCleanup", None)
                 elif not current.get("erased"):
                     updated["disabled"] = True
                 if self.store.put(current, updated):
@@ -574,6 +616,8 @@ class WasteService:
             if pending:
                 self._apply_lifecycle(current["userId"], pending["action"], pending["time"])
                 continue
+            if current.get("pendingEchoCleanup"):
+                self.drain_echo_cleanup(current["userId"], now)
             profile = current.get("profile", {})
             if inactive(current) or not current.get("devices"):
                 continue
