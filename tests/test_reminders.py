@@ -93,7 +93,7 @@ class WidgetStateTests(unittest.TestCase):
             "pickupMonthDayText": "April 8",
             "pickupRelativeText": "Tomorrow",
             "holidayText": "Pickup is 2 days late because of Spring Holiday",
-            "binStages": {"trash": "open", "recycling": "open", "foodYard": "closed"},
+            "binStages": {"trash": "open", "recycling": "open"},
             "pickupScopeText": "Next trash and recycling pickup",
             "pickupActionText": "Take out the trash and recycling",
             "pickupDoneText": "Done taking out trash and recycling",
@@ -126,7 +126,7 @@ class WidgetStateTests(unittest.TestCase):
         self.assertEqual(expired, {
             "status": "idle", "recycling": False, "garbage": False, "foodYard": False, "pickupId": None,
             "nextPickupText": None, "pickupDateText": None, "holidayText": None,
-            "binStages": {"trash": "closed", "recycling": "closed", "foodYard": "closed"},
+            "binStages": {},
             "pickupScopeText": None, "pickupActionText": None, "pickupDoneText": None,
         })
 
@@ -159,16 +159,28 @@ class WidgetStateTests(unittest.TestCase):
         pickup = Pickup(date(2026, 4, 15), garbage=True, recycling=True, food_yard=False)
         prior = [Pickup(date(2026, 4, 8), garbage=True, recycling=False)]
         args = dict(pickup=pickup, timezone=self.zone, tier="free", previous_pickups=prior)
-        before_half = format_widget_state(now=datetime(2026, 4, 11, 8, 59, tzinfo=self.zone), **args)
-        at_half = format_widget_state(now=datetime(2026, 4, 11, 9, tzinfo=self.zone), **args)
-        at_ninety = format_widget_state(now=datetime(2026, 4, 13, 21, 24, tzinfo=self.zone), **args)
+        before_half = format_widget_state(now=datetime(2026, 4, 11, 20, 59, tzinfo=self.zone), **args)
+        at_half = format_widget_state(now=datetime(2026, 4, 11, 21, tzinfo=self.zone), **args)
+        before_activation = format_widget_state(now=datetime(2026, 4, 14, 8, 59, tzinfo=self.zone), **args)
         at_activation = format_widget_state(now=datetime(2026, 4, 14, 9, tzinfo=self.zone), **args)
-        self.assertEqual(before_half["binStages"], {"trash": "closed", "recycling": "closed", "foodYard": "closed"})
-        self.assertEqual(at_half["binStages"], {"trash": "peeking", "recycling": "closed", "foodYard": "closed"})
-        self.assertEqual(at_ninety["binStages"], {"trash": "open", "recycling": "closed", "foodYard": "closed"})
-        self.assertEqual(at_activation["binStages"], {"trash": "open", "recycling": "open", "foodYard": "closed"})
+        self.assertEqual(before_half["binStages"], {"trash": "closed", "recycling": "closed"})
+        self.assertEqual(at_half["binStages"], {"trash": "peeking", "recycling": "closed"})
+        self.assertEqual(before_activation["binStages"], {"trash": "peeking", "recycling": "closed"})
+        self.assertEqual(at_activation["binStages"], {"trash": "open", "recycling": "open"})
         self.assertEqual(at_activation["pickupScopeText"], "Next trash and recycling pickup")
         self.assertEqual(at_activation["pickupActionText"], "Take out the trash and recycling")
+
+    def test_biweekly_bin_opens_at_ninety_percent_before_alert_activation(self):
+        args = {
+            "pickup": Pickup(date(2026, 4, 15), recycling=True, garbage=False),
+            "previous_pickups": [Pickup(date(2026, 4, 1), recycling=True, garbage=False)],
+            "timezone": self.zone, "tier": "free",
+        }
+        before = format_widget_state(now=datetime(2026, 4, 13, 23, 23, tzinfo=self.zone), **args)
+        after = format_widget_state(now=datetime(2026, 4, 13, 23, 24, tzinfo=self.zone), **args)
+        self.assertEqual(before["binStages"], {"recycling": "peeking"})
+        self.assertEqual(after["binStages"], {"recycling": "open"})
+        self.assertEqual(after["status"], "idle")
 
     def test_unknown_previous_material_date_stays_closed_until_activation(self):
         pickup = Pickup(date(2026, 4, 15), garbage=False, food_yard=True)
@@ -176,7 +188,7 @@ class WidgetStateTests(unittest.TestCase):
             pickup, now=datetime(2026, 4, 13, 12, tzinfo=self.zone), timezone=self.zone,
             tier="paid", custom_time="18:30", days_before=2,
         )
-        self.assertEqual(state["binStages"], {"trash": "closed", "recycling": "closed", "foodYard": "closed"})
+        self.assertEqual(state["binStages"], {"foodYard": "closed"})
         active = format_widget_state(
             pickup, now=datetime(2026, 4, 13, 18, 30, tzinfo=self.zone), timezone=self.zone,
             tier="paid", custom_time="18:30", days_before=2,
@@ -189,7 +201,7 @@ class WidgetStateTests(unittest.TestCase):
         self.assertEqual(state, {
             "status": "idle", "recycling": False, "garbage": False, "foodYard": False, "pickupId": None,
             "nextPickupText": None, "pickupDateText": None, "holidayText": None,
-            "binStages": {"trash": "closed", "recycling": "closed", "foodYard": "closed"},
+            "binStages": {},
             "pickupScopeText": None, "pickupActionText": None, "pickupDoneText": None,
         })
 

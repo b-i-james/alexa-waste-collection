@@ -91,7 +91,7 @@ def calendar_fields(schedule, now, previous_rows=()):
     rows = sorted(rows_by_date.values(), key=lambda row: row["date"])
     return {
         "premCode": schedule.prem_code,
-        "pickups": sorted(rows, key=lambda row: row["date"]),
+        "pickups": rows,
         "calendarCheckedAt": now.isoformat(),
     }
 
@@ -180,12 +180,11 @@ class WasteService:
         if not isinstance(address, str) or not 5 <= len(address.strip()) <= 160:
             raise ValueError("Enter a Seattle street address.")
         schedule = self.lookup(address=address.strip())
-        calendar = calendar_fields(schedule, now)
-        if not calendar["pickups"]:
-            raise ValueError("No trash collection schedule was found.")
+        if not schedule.pickups:
+            raise ValueError("No collection schedule was found.")
         def update(current):
             profile = current.get("profile", {})
-            changed_address = profile.get("premCode") != calendar["premCode"]
+            changed_address = profile.get("premCode") != schedule.prem_code
             merged_calendar = calendar_fields(schedule, now, () if changed_address else profile.get("pickups", []))
             reset = {"completedBy": {}, "delivered": {}} if changed_address else {}
             return current | {"profile": profile | merged_calendar} | reset
@@ -265,7 +264,9 @@ class WasteService:
             last_check = datetime.fromisoformat(profile["calendarCheckedAt"])
             if now - last_check >= timedelta(hours=6):
                 try:
-                    refreshed = calendar_fields(self.lookup(prem_code=profile["premCode"]), now)
+                    refreshed = calendar_fields(
+                        self.lookup(prem_code=profile["premCode"]), now, profile.get("pickups", []),
+                    )
                 except seattle.SeattleProviderError:
                     LOGGER.warning("Seattle schedule refresh failed.")
                 else:

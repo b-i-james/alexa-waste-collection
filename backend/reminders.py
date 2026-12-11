@@ -166,7 +166,7 @@ def _idle_payload(pickup: Pickup | None = None) -> dict:
             "nextPickupText": None,
             "pickupDateText": None,
             "holidayText": None,
-            "binStages": {name: "closed" for name in ("trash", "recycling", "foodYard")},
+            "binStages": {},
             "pickupScopeText": None, "pickupActionText": None, "pickupDoneText": None,
         }
     day = pickup.actual_date
@@ -188,7 +188,7 @@ def _idle_payload(pickup: Pickup | None = None) -> dict:
         "pickupScopeText": f"Next {waste} pickup",
         "pickupActionText": action,
         "pickupDoneText": f"Done taking out {waste}",
-        "binStages": {name: "closed" for name in ("trash", "recycling", "foodYard")},
+        "binStages": dict.fromkeys(materials, "closed"),
     }
 
 
@@ -262,29 +262,29 @@ def format_widget_state(
         payload["pickupRelativeText"] = "Today"
     elif days_until == 1:
         payload["pickupRelativeText"] = "Tomorrow"
-    if activation <= local_now < expiry:
+    now_seconds = local_now.timestamp()
+    activated = now_seconds >= activation.timestamp()
+    if activated:
         payload["status"] = (
             "completed" if completed_pickup_id == pickup.pickup_id else "active"
         )
-    # Stage changes use local wall-clock instants, converted through UTC so
-    # transitions remain correct across daylight saving changes.
-    stage_names = {"trash": pickup.garbage, "recycling": pickup.recycling, "foodYard": pickup.food_yard}
-    stages = {name: "closed" for name in stage_names}
-    for name, due in stage_names.items():
-        if not due:
-            continue
-        prior_dates = [item.actual_date for item in previous_pickups if item.actual_date < pickup.actual_date and getattr(item, {"trash": "garbage", "recycling": "recycling", "foodYard": "food_yard"}[name])]
-        if prior_dates:
-            start = _aware_local_datetime(max(prior_dates), time(9), zone)
-            if start < activation:
-                elapsed = activation.timestamp() - start.timestamp()
-                peek_at = datetime.fromtimestamp(start.timestamp() + elapsed * 0.5, tz=zone)
-                open_at = datetime.fromtimestamp(start.timestamp() + elapsed * 0.9, tz=zone)
-                if local_now.timestamp() >= open_at.timestamp():
-                    stages[name] = "open"
-                elif local_now.timestamp() >= peek_at.timestamp():
-                    stages[name] = "peeking"
-        if local_now >= activation:
+    stages = payload["binStages"]
+    for name in stages:
+        if activated:
             stages[name] = "open"
-    payload["binStages"] = stages
+            continue
+        previous = max(
+            (item.actual_date for item in previous_pickups
+             if item.actual_date < pickup.actual_date and name in _materials(item)),
+            default=None,
+        )
+        if previous is not None:
+            # Use elapsed seconds between pickup cutoffs across DST changes.
+            start = _aware_local_datetime(previous, time(9), zone).timestamp()
+            duration = expiry.timestamp() - start
+            progress = (now_seconds - start) / duration
+            if progress >= 0.9:
+                stages[name] = "open"
+            elif progress >= 0.5:
+                stages[name] = "peeking"
     return payload
