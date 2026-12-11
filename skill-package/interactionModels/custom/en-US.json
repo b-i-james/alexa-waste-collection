@@ -1,7 +1,7 @@
 {
   "interactionModel": {
     "languageModel": {
-      "invocationName": "waste collection",
+      "invocationName": "garbage day",
       "intents": [
         {
           "name": "AMAZON.CancelIntent",
