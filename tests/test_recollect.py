@@ -68,6 +68,23 @@ class RecollectParserTests(unittest.TestCase):
         self.assertTrue(result.pickups[0].garbage and result.pickups[0].recycling and result.pickups[0].food_yard)
         self.assertEqual(result.pickups[1].date, today + timedelta(days=7))
 
+    def test_material_parser_preserves_supported_combinations(self):
+        self.assertEqual(recollect._material_parts("trash and recycling"), ["trash", "recycling"])
+        self.assertEqual(recollect._material_parts("trash, and recycling"), ["trash", "recycling"])
+        self.assertEqual(recollect._material_parts("trash   and\torganics"), ["trash", "organics"])
+        self.assertEqual(recollect._material_parts("food and yard waste"), ["food", "yard waste"])
+
+    def test_overlong_summary_is_rejected(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        day = datetime.now(ZoneInfo("UTC")).strftime("%Y%m%d")
+        summary = "x" * (recollect._MAX_SUMMARY_CHARS + 1)
+        content = (f"BEGIN:VEVENT\r\nUID:one\r\nDTSTART;VALUE=DATE:{day}\r\n"
+                   f"SUMMARY:{summary}\r\nEND:VEVENT\r\n")
+        with patch.object(recollect, "fetch_feed", return_value=self.calendar(content)):
+            with self.assertRaises(recollect.RecollectError):
+                recollect.get_collections({"url": BASE}, "UTC")
+
     def test_rejects_unsupported_exceptions_and_recurrence(self):
         for extra in ("RRULE:FREQ=MONTHLY\r\n", "RRULE:FREQ=WEEKLY;BYDAY=MO\r\n", "EXDATE;VALUE=DATE:20261214\r\n"):
             content = "BEGIN:VEVENT\r\nUID:one\r\nDTSTART;VALUE=DATE:20261211\r\nSUMMARY:Trash\r\n" + extra + "END:VEVENT\r\n"

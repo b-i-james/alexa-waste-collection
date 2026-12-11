@@ -20,6 +20,41 @@ _UUID = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F
 _PATH = re.compile(rf"/api/places/{_UUID}/services/[0-9]{{1,12}}/events\.en(?:-US)?\.ics")
 _CLIENT_ID = re.compile(_UUID)
 _MAX_BYTES = 1_000_000
+_MAX_SUMMARY_CHARS = 512
+
+
+def _material_parts(title: str) -> list[str]:
+    """Split a bounded event title on commas and standalone ``and`` tokens."""
+    parts = []
+    start = 0
+    index = 0
+    length = len(title)
+    while index < length:
+        if title[index] == ",":
+            parts.append(title[start:index].strip())
+            index += 1
+            start = index
+            continue
+        if title[index].isspace():
+            token_start = index
+            while index < length and title[index].isspace():
+                index += 1
+            if (title.startswith("and", index)
+                    and (index + 3 == length or title[index + 3].isspace())):
+                token_end = index + 3
+                index = token_end
+                while index < length and title[index].isspace():
+                    index += 1
+                part = title[start:token_start].strip()
+                if part:
+                    parts.append(part)
+                start = index
+                continue
+            continue
+        index += 1
+    parts.append(title[start:].strip())
+    # A comma may be followed by the conjunction, as in "trash, and recycling".
+    return [part[4:].strip() if part.startswith("and ") else part for part in parts]
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -96,9 +131,12 @@ def get_collections(values: dict, timezone: str):
             day = event.decoded("DTSTART")
             if not isinstance(day, date) or isinstance(day, datetime):
                 raise ValueError("unsupported date")
-            title = str(event["SUMMARY"]).strip().lower()
+            raw_title = str(event["SUMMARY"]).strip()
+            if len(raw_title) > _MAX_SUMMARY_CHARS:
+                raise ValueError("summary too long")
+            title = raw_title.lower()
             parts = [title] if title in names else [
-                piece.strip() for piece in re.split(r"\s*,\s*(?:and\s+)?|\s+and\s+", title)
+                piece for piece in _material_parts(title)
             ]
             streams = {names[piece] for piece in parts if piece in names}
             if streams and any(piece not in names for piece in parts):
