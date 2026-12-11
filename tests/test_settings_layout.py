@@ -41,7 +41,7 @@ class SettingsLayoutTests(unittest.TestCase):
         self.assertEqual(set(issue_nodes), {'permission', 'missing', 'unsupported'})
         self.assertIn('More > Alexa Privacy > Manage Skill Permissions > Device Address', issue_nodes['permission']['text'])
         self.assertIn('Devices > this Show > Device Settings > Device Location', issue_nodes['missing']['text'])
-        self.assertIn('Waste Collection Widget PoC', issue_nodes['permission']['text'])
+        self.assertIn('Allow Garbage Day', issue_nodes['permission']['text'])
         self.assertIn('type your address below', issue_nodes['permission']['text'])
         self.assertIn('no saved address', issue_nodes['missing']['text'])
         self.assertIn('Seattle, US', issue_nodes['unsupported']['text'])
@@ -54,6 +54,10 @@ class SettingsLayoutTests(unittest.TestCase):
         self.assertIn('Confirm clear settings', serialized)
         self.assertTrue(any(node.get('when') == "${settings.status == 'active'}" and node.get('label') == 'Mark done' for node in self.items))
         self.assertEqual(self.document['version'], '1.9')
+
+    def test_settings_use_garbage_day_branding(self):
+        title = next(node for node in self.header['items'] if node.get('type') == 'Text')
+        self.assertEqual(title['text'], 'Garbage Day')
 
 
 if __name__ == '__main__':

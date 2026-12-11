@@ -97,7 +97,7 @@
               "items": [
                 {
                   "type": "Text",
-                  "text": "Waste Collection",
+                  "text": "Garbage Day",
                   "fontSize": "24dp",
                   "fontWeight": "700",
                   "color": "#FFFFFF",
@@ -179,7 +179,7 @@
                       {
                         "type": "Text",
                         "when": "${settings.addressIssue == 'permission'}",
-                        "text": "In the Alexa app, go to More > Alexa Privacy > Manage Skill Permissions > Device Address. Allow Waste Collection Widget PoC, then reopen settings. Or type your address below.",
+                        "text": "In the Alexa app, go to More > Alexa Privacy > Manage Skill Permissions > Device Address. Allow Garbage Day, then reopen settings. Or type your address below.",
                         "fontSize": "16dp",
                         "color": "#FFE19D",
                         "spacing": "6dp",
@@ -334,7 +334,7 @@
                   },
                   {
                     "type": "Text",
-                    "text": "${settings.status == 'active' ? (settings.recycling ? 'Take out the trash and recycling' : 'Take out the trash') : (settings.nextPickupText || 'Waste Collection')}",
+                    "text": "${settings.status == 'active' ? (settings.recycling ? 'Take out the trash and recycling' : 'Take out the trash') : (settings.nextPickupText || 'Garbage Day')}",
                     "fontSize": "${settings.alertOnly ? '18vh' : '34dp'}",
                     "fontWeight": "700",
                     "color": "${settings.status == 'active' ? '#FFD271' : '#FFFFFF'}"

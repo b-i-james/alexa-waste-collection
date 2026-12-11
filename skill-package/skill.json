@@ -4,7 +4,7 @@
     "publishingInformation": {
       "locales": {
         "en-US": {
-          "name": "Waste Collection Widget PoC",
+          "name": "Garbage Day",
           "summary": "A visual waste collection widget prototype.",
           "description": "A development prototype for silent waste collection reminders on Echo Show.",
           "examplePhrases": ["Alexa, open waste collection"]

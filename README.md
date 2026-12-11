@@ -1,6 +1,8 @@
-# Alexa Waste Collection
+# Garbage Day
 
-An open-source Alexa widget for silent Echo Show waste collection reminders.
+An open-source Alexa widget for silent Echo Show trash and recycling reminders.
+
+In Alexa, the skill and widget are named **Garbage Day**. Say **Waste Collection** in voice commands and custom Routine actions.
 
 The widget shows the next trash pickup, includes recycling when scheduled for the same day, and explains verified holiday changes. In the active window it displays **Take out the trash** or **Take out the trash and recycling**, with a **Mark done** button.
 

@@ -3,7 +3,7 @@
   "packageType": "APL_PACKAGE",
   "manifest": {
     "id": "waste-reminder",
-    "version": "1.4.1",
+    "version": "1.4.2",
     "installStateChanges": "INFORM",
     "presentationDefinitions": [
       {
@@ -19,8 +19,8 @@
         {
           "targetViewport": "WIDGET_M",
           "metadata": {
-            "name": "Waste Collection",
-            "description": "See when it's time to put the bins out.",
+            "name": "Garbage Day",
+            "description": "See your next pickup and get reminders with Garbage Day.",
             "keywords": [
               "trash",
               "recycling"

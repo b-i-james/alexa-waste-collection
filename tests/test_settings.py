@@ -46,7 +46,7 @@ class AlexaSetupTests(unittest.TestCase):
     def test_expired_alexa_authorization_can_be_retried_without_a_permission_change(self):
         error = HTTPError(settings.API, 401, "Unauthorized", {}, None)
         with patch.object(settings, "alexa_get", side_effect=error):
-            with self.assertRaisesRegex(ValueError, "open Waste Collection again"):
+            with self.assertRaisesRegex(ValueError, "reopen this screen"):
                 settings.device_address(self.system)
 
     def test_verified_entitlement_requires_product_and_future_expiry(self):

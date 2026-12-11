@@ -57,10 +57,18 @@ class WidgetLayoutTests(unittest.TestCase):
         self.assertEqual(icon["type"], "VectorGraphic")
         self.assertEqual(self.document["graphics"][icon["source"]]["type"], "AVG")
 
-    def test_manifest_version_is_1_4_1(self):
+    def test_manifest_version_is_1_4_2(self):
         manifest = json.loads(Path("skill-package/dataStorePackages/waste-reminder/manifest.json").read_text())
 
-        self.assertEqual(manifest["manifest"]["version"], "1.4.1")
+        self.assertEqual(manifest["manifest"]["version"], "1.4.2")
+        metadata = manifest["publishingInformation"]["locales"]["en-US"][0]["metadata"]
+        self.assertEqual(metadata["name"], "Garbage Day")
+        self.assertIn("Garbage Day", metadata["description"])
+
+    def test_widget_uses_garbage_day_branding(self):
+        self.assertEqual(self.header["items"][0]["text"], "Garbage Day")
+        settings = next(node for node in self.header["items"] if node.get("accessibilityLabel") == "Settings")
+        self.assertEqual(settings["accessibilityHint"], "Open Garbage Day settings")
 
     def test_holiday_explanation_remains_visible_for_any_status(self):
         holiday = next(node for node in self.text_nodes if node.get("text") == "${reminder.holidayText}")

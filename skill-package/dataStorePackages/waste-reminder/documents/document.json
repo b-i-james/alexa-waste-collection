@@ -53,7 +53,7 @@
               "items": [
                 {
                   "type": "Text",
-                  "text": "Waste collection",
+                  "text": "Garbage Day",
                   "fontSize": "4.5vw",
                   "fontWeight": "500",
                   "color": "#DCE8E2",
@@ -63,7 +63,7 @@
                   "type": "TouchWrapper",
                   "display": "${status == 'active' ? 'none' : 'normal'}",
                   "accessibilityLabel": "Settings",
-                  "accessibilityHint": "Open waste collection settings",
+                  "accessibilityHint": "Open Garbage Day settings",
                   "role": "button",
                   "width": "48dp",
                   "height": "48dp",
@@ -193,7 +193,7 @@
                   "type": "TouchWrapper",
                   "display": "${status == 'idle' && reminder.addressConfigured == false ? 'normal' : 'none'}",
                   "accessibilityLabel": "Set collection address",
-                  "accessibilityHint": "Open waste collection settings to add an address",
+                  "accessibilityHint": "Open Garbage Day settings to add an address",
                   "role": "button",
                   "width": "100%",
                   "height": "48dp",

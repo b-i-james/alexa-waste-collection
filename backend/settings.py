@@ -24,7 +24,7 @@ class DeviceAddressIssue(ValueError):
 def alexa_get(system, path):
     token = system.get("apiAccessToken")
     if not token:
-        raise ValueError("Close and open Waste Collection again, or enter your street address here.")
+        raise ValueError("Close and reopen this screen, or enter your street address here.")
     request = Request(API + path, headers={"Authorization": "Bearer " + token, "Accept-Language": "en-US"})
     with urlopen(request, timeout=3) as response:
         if response.status == 204:
@@ -38,7 +38,7 @@ def device_address(system):
         address = alexa_get(system, f"/v1/devices/{device}/settings/address")
     except HTTPError as error:
         if error.code == 401:
-            raise ValueError("Close and open Waste Collection again, or enter your street address here.") from None
+            raise ValueError("Close and reopen this screen, or enter your street address here.") from None
         if error.code == 403:
             raise DeviceAddressIssue("permission") from None
         if error.code == 404:
