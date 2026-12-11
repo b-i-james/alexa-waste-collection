@@ -86,9 +86,9 @@ class SettingsLayoutTests(unittest.TestCase):
 
     def test_setup_hides_secondary_controls_until_a_pickup_exists(self):
         nodes = self.address['items']
-        premium = next(node for node in nodes if 'settings.premium &&' in node.get('when', ''))
+        premium = next(node for node in nodes if node.get('type') == 'Container' and node.get('when') == '${settings.pickupId}')
         clear = next(node for node in nodes if node.get('accessibilityLabel') == 'Clear saved settings')
-        self.assertIn('settings.pickupId', premium['when'])
+        self.assertEqual(premium['when'], '${settings.pickupId}')
         self.assertEqual(clear['when'], '${settings.pickupId}')
         self.assertTrue(any(node.get('when') == '${settings.notice && settings.alertOnly}' for node in self.items))
 
@@ -154,6 +154,38 @@ class SettingsLayoutTests(unittest.TestCase):
         seattle_actions = [node for node in self.address['items'] if node.get('label') in {'Use Alexa device address', 'Look up typed address'}]
         self.assertEqual(len(seattle_actions), 2)
         self.assertTrue(all(node['when'] == '${settings.useSeattleAddress != false}' or 'settings.useSeattleAddress != false' in node.get('when', '') for node in seattle_actions))
+
+    def test_paid_benefits_are_in_configured_settings_and_lead_with_done_sync(self):
+        controls = next(node for node in self.address['items'] if node.get('type') == 'Container' and node.get('when') == '${settings.pickupId}')
+        first_row = controls['items'][0]
+        lead = next(node for node in first_row['items'] if node.get('text') == 'Sync Done status across all my devices')
+        self.assertEqual(first_row['height'], '56dp')
+        self.assertEqual(lead['accessibilityLabel'], 'Sync Done status across all my devices')
+        self.assertIn('settings.premium', first_row['items'][0]['text'])
+        self.assertEqual(next(node for node in first_row['items'] if node.get('text') == 'On automatically')['when'], '${settings.premium}')
+        manage = next(node for node in controls['items'] if node.get('label') == 'Manage or cancel subscription')
+        self.assertEqual(manage['when'], '${settings.subscriptionManageable}')
+        self.assertEqual(manage['eventArguments'], ['settings:manage'])
+        self.assertIn('pendingLabel', manage)
+        buy = next(node for node in controls['items'] if node.get('label') == 'See subscription offer')
+        self.assertEqual(buy['when'], '${!settings.selfHosted && !settings.premium && settings.purchaseAvailable}')
+        self.assertEqual(buy['eventArguments'], ['settings:buy'])
+        self.assertIn('pendingLabel', buy)
+        self.assertNotIn('price', json.dumps(controls).lower())
+
+    def test_paid_features_stay_by_manual_reminders_and_chore_controls(self):
+        manual_sync = next(node for node in self.address['items'] if node.get('type') == 'Container' and node.get('when') == "${(settings.addressConfigured || settings.pickupId) && settings.setupProvider == 'manual'}")
+        self.assertIn('Sync manual schedules across all my devices', json.dumps(manual_sync))
+        manual_offer = next(node for node in self.address['items'] if node.get('label') == 'See subscription offer' and "settings.setupProvider == 'manual'" in node.get('when', ''))
+        self.assertEqual(manual_offer['eventArguments'], ['settings:buy'])
+        self.assertIn('settings.purchaseAvailable', manual_offer['when'])
+        controls = next(node for node in self.address['items'] if node.get('type') == 'Container' and node.get('when') == '${settings.pickupId}')
+        texts = [node for node in controls['items'] if node.get('type') == 'Text']
+        self.assertTrue(any('custom reminder times' in node.get('text', '').lower() and 'settings.premium' in node.get('when', '') for node in texts))
+        self.assertTrue(any('rotate chores' in node.get('text', '').lower() and 'settings.premium' in node.get('when', '') for node in texts))
+        fields = [node for node in controls['items'] if node.get('type') == 'Field']
+        self.assertEqual([node['when'] for node in fields], ['${(settings.premium || settings.selfHosted) && !environment.disallowEditText}'] * 3)
+        self.assertTrue(any(node.get('when') == '${(settings.premium || settings.selfHosted) && !environment.disallowEditText}' and node.get('label') == 'Save reminder settings' for node in controls['items']))
 
     def test_settings_use_garbage_day_branding(self):
         title = next(node for node in self.header['items'] if node.get('type') == 'Text')
