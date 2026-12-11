@@ -215,8 +215,9 @@ class WidgetTests(unittest.TestCase):
         self.assertEqual(manifest["id"], PACKAGE.name)
         binding, = document["settings"]["DataStore"]["dataBindings"]
         self.assertEqual((binding["namespace"], binding["key"]), (handler.NAMESPACE, handler.KEY))
-        components = document["mainTemplate"]["items"][0]["item"]["items"]
-        taps = components[-1]["onPress"]
+        _, _, body = document["mainTemplate"]["items"][0]["item"]["items"]
+        button = next(item for item in body["items"] if item.get("accessibilityLabel") == "Mark done")
+        taps = button["onPress"]
         self.assertTrue(all(tap["flags"]["interactionMode"] == "INLINE" for tap in taps))
         self.assertTrue(all(tap["arguments"][0] == handler.COMPLETE_EVENT for tap in taps))
 

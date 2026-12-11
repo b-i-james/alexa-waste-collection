@@ -11,20 +11,23 @@ class WidgetLayoutTests(unittest.TestCase):
     def setUpClass(cls):
         cls.document = json.loads(DOCUMENT.read_text())
         cls.root = cls.document["mainTemplate"]["items"][0]
-        cls.components = cls.root["item"]["items"]
+        cls.header, cls.divider, cls.body = cls.root["item"]["items"]
+        cls.components = cls.body["items"]
         cls.text_nodes = [component for component in cls.components if component["type"] == "Text"]
 
     def test_idle_layout_emphasizes_scope_and_formatted_date(self):
         heading = next(node for node in self.text_nodes if "Next trash and recycling pickup" in node["text"])
         date = next(node for node in self.text_nodes if node["text"] == "${reminder.pickupDateText || reminder.nextPickupText}")
-        divider = next(node for node in self.components if node["type"] == "Frame")
 
         self.assertEqual(heading["fontSize"], "5vw")
         self.assertEqual(date["fontSize"], "7vw")
         self.assertIn("reminder.recycling", heading["text"])
         self.assertIn("reminder.pickupDateText", heading["display"])
         self.assertIn("reminder.nextPickupText", date["display"])
-        self.assertEqual(divider["height"], "1dp")
+        self.assertEqual(self.divider["height"], "1dp")
+        self.assertEqual(self.root["item"]["justifyContent"], "start")
+        self.assertEqual(self.body["grow"], 1)
+        self.assertLessEqual(int(date["spacing"].removesuffix("dp")), 4)
         self.assertEqual(self.root["backgroundColor"], "${status == 'active' ? '#7A1F12' : '#24332F'}")
 
     def test_empty_state_distinguishes_missing_address_and_legacy_payload(self):
@@ -38,8 +41,7 @@ class WidgetLayoutTests(unittest.TestCase):
         self.assertGreaterEqual(int(set_address["height"].removesuffix("dp")), 48)
 
     def test_cog_remains_an_accessible_settings_control(self):
-        header = next(node for node in self.components if node.get("type") == "Container" and node.get("direction") == "row")
-        settings = next(node for node in header["items"] if node.get("accessibilityLabel") == "Settings")
+        settings = next(node for node in self.header["items"] if node.get("accessibilityLabel") == "Settings")
         command, = settings["onPress"]
 
         self.assertEqual(settings["role"], "button")
