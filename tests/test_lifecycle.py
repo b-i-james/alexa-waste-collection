@@ -38,8 +38,9 @@ class Store:
     def acquire_tick(self, now, phase="delivery"):
         return True
 
-    def users(self, phase, can_continue):
-        return [self.get('alice')]
+    def users(self, phase, can_continue, eligible):
+        current = self.get('alice')
+        return [current] if can_continue() and eligible(current) else []
 
 
 class LifecycleTests(unittest.TestCase):

@@ -40,8 +40,10 @@ class FakeStore:
     def release_delivery(self, user_id, token):
         assert (user_id, token) == (self.user["userId"], "test-delivery-lease")
 
-    def users(self, phase, can_continue):
-        yield deepcopy(self.user)
+    def users(self, phase, can_continue, eligible):
+        current = deepcopy(self.user)
+        if can_continue() and eligible(current):
+            yield current
 
 
 class ServiceTests(unittest.TestCase):
@@ -210,6 +212,77 @@ class ServiceTests(unittest.TestCase):
             self.assertFalse(users.call_args.args[1]())
             self.app.tick(ACTIVE, "provider", lambda: 25001)
             self.assertTrue(users.call_args.args[1]())
+
+    def test_current_receipts_skip_delivery_lease_and_provider_lookup(self):
+        self.app.tick(ACTIVE, "delivery")
+        with patch.object(self.store, "try_acquire_delivery", wraps=self.store.try_acquire_delivery) as lease:
+            self.app.tick(ACTIVE, "delivery")
+        lease.assert_not_called()
+        with patch.object(self.store, "try_acquire_delivery", wraps=self.store.try_acquire_delivery) as lease:
+            self.app.tick(ACTIVE, "provider")
+        lease.assert_not_called()
+
+    def test_provider_result_preserves_concurrent_completion_and_retries_cas(self):
+        now = ACTIVE + timedelta(hours=6)
+        original_put = self.store.put
+        calls = []
+        def put(old, new):
+            calls.append(1)
+            if len(calls) == 2:
+                self.store.user = self.store.user | {"revision": self.store.user["revision"] + 1,
+                                                      "completedBy": {FIRST: "2026-12-10"}}
+                return False
+            return original_put(old, new)
+        with patch.object(self.store, "put", side_effect=put), patch.object(
+            self.app, "refresh_calendar", return_value={"calendarCheckedAt": now.isoformat()}
+        ):
+            self.app.tick(now, "provider")
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(self.store.user["completedBy"], {FIRST: "2026-12-10"})
+        self.assertEqual(self.store.user["profile"]["calendarCheckedAt"], now.isoformat())
+
+    def test_provider_result_does_not_replace_changed_address(self):
+        now = ACTIVE + timedelta(hours=6)
+        def lookup(user_id, profile, when):
+            self.assertEqual(profile["premCode"], "synthetic")
+            self.store.user["profile"] = self.store.user["profile"] | {"premCode": "new-address"}
+            self.store.user["revision"] += 1
+            return {"premCode": "synthetic", "calendarCheckedAt": now.isoformat()}
+        with patch.object(self.app, "refresh_calendar", side_effect=lookup):
+            self.app.tick(now, "provider")
+        self.assertEqual(self.store.user["profile"]["premCode"], "new-address")
+        self.assertEqual(self.store.user["profile"]["calendarCheckedAt"], ACTIVE.isoformat())
+
+    def test_provider_lookup_runs_without_delivery_lease_and_token_fences_same_address(self):
+        now = ACTIVE + timedelta(hours=6)
+        locked = []
+        def acquire(user_id):
+            self.assertFalse(locked)
+            locked.append(user_id)
+            return "lease"
+        def release(user_id, token):
+            self.assertEqual(locked.pop(), user_id)
+        def lookup(user_id, profile, when):
+            self.assertFalse(locked)
+            self.store.user["profile"].pop("calendarAttemptToken")
+            self.store.user["revision"] += 1
+            return {"calendarCheckedAt": now.isoformat()}
+        with patch.object(self.store, "try_acquire_delivery", side_effect=acquire), patch.object(
+            self.store, "release_delivery", side_effect=release
+        ), patch.object(self.app, "refresh_calendar", side_effect=lookup):
+            self.app.tick(now, "provider")
+        self.assertFalse(locked)
+        self.assertEqual(self.store.user["profile"]["calendarCheckedAt"], ACTIVE.isoformat())
+
+    def test_provider_result_is_discarded_after_lifecycle_change(self):
+        now = ACTIVE + timedelta(hours=6)
+        def lookup(user_id, profile, when):
+            self.store.user.update({"disabled": True, "lifecycleAt": now.isoformat()})
+            self.store.user["revision"] += 1
+            return {"calendarCheckedAt": now.isoformat()}
+        with patch.object(self.app, "refresh_calendar", side_effect=lookup):
+            self.app.tick(now, "provider")
+        self.assertEqual(self.store.user["profile"]["calendarCheckedAt"], ACTIVE.isoformat())
 
     def test_calendar_refresh_keeps_recent_past_but_discards_old_and_stale_future_rows(self):
         schedule = SimpleNamespace(prem_code="prem", pickups=(

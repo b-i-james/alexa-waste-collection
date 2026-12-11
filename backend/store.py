@@ -78,7 +78,7 @@ class DynamoStore:
             if getattr(error, "response", {}).get("Error", {}).get("Code") != "ConditionalCheckFailedException":
                 raise
 
-    def users(self, phase, can_continue, limit=500, page_size=25):
+    def users(self, phase, can_continue, eligible=lambda item: bool(item.get("devices") or item.get("pendingLifecycle") or item.get("pendingEchoCleanup")), limit=500, page_size=25):
         """Resume scans after the last record checkpointed before processing."""
         cursor_id = f"widget-refresh-cursor#{phase}"
         cursor = self.table.get_item(Key={"userId": cursor_id}, ConsistentRead=True).get("Item", {}).get("cursor")
@@ -100,7 +100,7 @@ class DynamoStore:
             for item in items:
                 if not can_continue():
                     return
-                if not (item.get("devices") or item.get("pendingLifecycle") or item.get("pendingEchoCleanup")):
+                if not eligible(item):
                     continue
                 cursor = {"userId": item["userId"]}
                 checkpoint(cursor)

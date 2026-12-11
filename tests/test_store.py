@@ -164,6 +164,21 @@ class StoreTests(unittest.TestCase):
             self.assertEqual(len(list(self.store.users("delivery", lambda: True))), 500)
             self.assertEqual(calls.call_count, 20)
 
+    def test_ineligible_rows_only_checkpoint_page_boundaries(self):
+        rows = [{"userId": f"household-{i:03}", "devices": ["show"]} for i in range(500)]
+        def scan(**kwargs):
+            cursor = kwargs.get("ExclusiveStartKey", {}).get("userId")
+            start = int(cursor[-3:]) + 1 if cursor else 0
+            batch = rows[start:start + kwargs["Limit"]]
+            result = {"Items": batch, "ScannedCount": len(batch)}
+            if start + len(batch) < len(rows):
+                result["LastEvaluatedKey"] = {"userId": batch[-1]["userId"]}
+            return result
+        with patch.object(self.table, "scan", side_effect=scan):
+            self.assertEqual(list(self.store.users("delivery", lambda: True, lambda _: False)), [])
+        checkpoints = [call for call in self.table.calls if call.get("UpdateExpression") == "SET cursor = :cursor"]
+        self.assertEqual(len(checkpoints), 20)
+
     def test_tick_leases_are_independent(self):
         self.assertTrue(self.store.acquire_tick(100, "delivery"))
         self.assertTrue(self.store.acquire_tick(100, "provider"))

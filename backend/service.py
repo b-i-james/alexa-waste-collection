@@ -6,6 +6,7 @@ import json
 import logging
 from time import sleep
 from zoneinfo import ZoneInfo
+from uuid import uuid4
 
 from backend import manual_schedule, reminders, rotation, seattle, us_setup, widget_test
 from backend.provider_privacy import ProviderConfigError
@@ -513,7 +514,8 @@ class WasteService:
             if config:
                 merged_calendar.pop("premCode", None)
             kept = {key: value for key, value in profile.items()
-                    if key not in {"premCode", "materialNames", "providerId", "providerConfig", "timezone"}}
+                    if key not in {"premCode", "materialNames", "providerId", "providerConfig", "timezone",
+                                   "calendarAttemptAt", "calendarAttemptToken"}}
             reset = {"completedBy": {}, "delivered": {}} if changed_address else {}
             if setup:
                 reset["setupByDevice"] = {key: value for key, value in drafts.items() if key != setup[0]}
@@ -617,7 +619,23 @@ class WasteService:
         # those calls and the final DynamoDB write before the Lambda deadline.
         reserve_ms = 25000 if phase == "provider" else 10000
         can_continue = lambda: remaining_time_ms is None or remaining_time_ms() > reserve_ms
-        for current in self.store.users(phase, can_continue):
+        control = self.store.get(widget_test.CONTROL_KEY) if phase == "delivery" and self.widget_tests else {}
+
+        def eligible(current):
+            try:
+                if phase == "provider":
+                    return self._provider_due(current, now)
+                if current.get("pendingLifecycle") or current.get("pendingEchoCleanup"):
+                    return True
+                return (not inactive(current) and any(
+                    not self.delivery_confirmed(current, device, now, control)
+                    for device in current.get("devices", [])
+                ))
+            except Exception:
+                LOGGER.warning("Could not evaluate scheduled household eligibility.")
+                return False
+
+        for current in self.store.users(phase, can_continue, eligible):
             try:
                 if phase == "delivery":
                     self._refresh_household(current, now)
@@ -636,28 +654,56 @@ class WasteService:
         if not inactive(current) and current.get("devices"):
             self.publish(current["userId"], now)
 
-    def _refresh_provider(self, current, now):
+    def _provider_due(self, current, now):
         profile = current.get("profile", {})
         if inactive(current) or not current.get("devices") or not (profile.get("premCode") or profile.get("providerConfig")):
             return False
         if now - datetime.fromisoformat(profile["calendarCheckedAt"]) < timedelta(hours=6):
             return False
         attempted = profile.get("calendarAttemptAt")
-        if attempted and now - datetime.fromisoformat(attempted) < timedelta(hours=1):
-            return False
-        updated = current | {"profile": profile | {"calendarAttemptAt": now.isoformat()}}
-        if not self.store.put(current, updated):
-            return False
-        current = self.store.get(current["userId"])
-        profile = current.get("profile", {})
+        return not attempted or now - datetime.fromisoformat(attempted) >= timedelta(hours=1)
+
+    def _refresh_provider(self, current, now):
+        user_id = current["userId"]
+        identity_fields = ("premCode", "providerId", "providerConfig", "timezone")
+        identity = tuple(current.get("profile", {}).get(key) for key in identity_fields)
+        lifecycle = current.get("lifecycleAt")
+        lease = self.store.try_acquire_delivery(user_id)
+        if not lease:
+            return
         try:
-            refreshed = self.refresh_calendar(current["userId"], profile, now)
+            current = self.store.get(user_id)
+            profile = current.get("profile", {})
+            if (not self._provider_due(current, now) or current.get("lifecycleAt") != lifecycle
+                    or tuple(profile.get(key) for key in identity_fields) != identity):
+                return
+            token = uuid4().hex
+            updated = current | {"profile": profile | {"calendarAttemptAt": now.isoformat(), "calendarAttemptToken": token}}
+            if not self.store.put(current, updated):
+                return
+        finally:
+            self.store.release_delivery(user_id, lease)
+        try:
+            refreshed = self.refresh_calendar(user_id, profile, now)
         except (ProviderConfigError, ValueError, RuntimeError):
             LOGGER.warning("Collection provider refresh failed.")
-        else:
-            updated = current | {"profile": profile | {"materialNames": {}} | refreshed}
-            self.store.put(current, updated)
-        return True
+            return
+        lease = self.store.try_acquire_delivery(user_id)
+        if not lease:
+            return
+        try:
+            for _ in range(3):
+                latest = self.store.get(user_id)
+                latest_profile = latest.get("profile", {})
+                if (inactive(latest) or not latest.get("devices") or latest.get("lifecycleAt") != lifecycle
+                        or tuple(latest_profile.get(key) for key in identity_fields) != identity
+                        or latest_profile.get("calendarAttemptToken") != token):
+                    return
+                updated = latest | {"profile": latest_profile | {"materialNames": {}} | refreshed}
+                if self.store.put(latest, updated):
+                    return
+        finally:
+            self.store.release_delivery(user_id, lease)
 
     def refresh_calendar(self, user_id, profile, now):
         if profile.get("providerConfig"):
