@@ -21,6 +21,7 @@
     <ul>
       <li>Alexa gives the skill an account identifier and device identifiers. We use them to save your settings, send the widget to the right Shows, and sync reminders when your plan includes it.</li>
       <li>For automatic schedules, we use the lookup fields your collection provider requires. These can include your street address, ZIP code, service identifier, or calendar link. If you choose to use your Alexa device address, the skill retrieves it with your permission. Seattle lookups retain a premises identifier. Other supported providers may require us to retain encrypted lookup details to refresh your schedule.</li>
+      <li>If you use address search, Garbage Day sends the partial address you type to Amazon Location Service to retrieve matches. We do not retain search text or unselected matches in your Garbage Day profile or application logs. If you pick a match, we use its matched address details to look up your schedule and retain only the provider lookup details described above.</li>
       <li>Manual schedules require pickup dates, collection types, recurrence, and a time zone. They do not require an address.</li>
       <li>We store reminder preferences, Done status, and any chore names you choose to enter. Amazon handles purchases and provides the skill with subscription status and expiry. We do not collect payment card details.</li>
       <li>If you redeem a complimentary code, the skill stores a fingerprint of the code, its redemption status, and when complimentary access for your Alexa account ends. We also count recent redemption attempts to limit guessing. Redeeming a code does not require an email address or payment details.</li>
@@ -36,7 +37,7 @@
     <p>You can revoke Alexa device-address permission in the Alexa app. Use the delete option to remove previously saved lookup details.</p>
 
     <h2>Questions</h2>
-    <p>For general questions about this policy, use the project’s public issue tracker. Keep addresses, account details, device identifiers, and calendar links out of public issues. <a href="https://github.com/b-i-james/alexa-waste-collection/issues">Garbage Day issue tracker</a></p>
+    <p>For questions about this policy, contact <a href="mailto:garbageday@itervention.com">garbageday@itervention.com</a>. Keep addresses, account details, device identifiers, and private calendar links out of support messages.</p>
   </main>
 </body>
 </html>
