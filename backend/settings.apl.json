@@ -128,6 +128,86 @@
           }
         ]
       }
+    },
+    "RedeemAction": {
+      "parameters": [
+        "label",
+        "eventArguments",
+        {
+          "name": "components",
+          "default": []
+        },
+        {
+          "name": "pendingLabel",
+          "default": "Updating…"
+        },
+        {
+          "name": "clearDraft",
+          "default": "DraftGiftCode"
+        }
+      ],
+      "item": {
+        "type": "TouchWrapper",
+        "height": "64dp",
+        "bind": [
+          {
+            "name": "ActionKey",
+            "value": "${eventArguments[0] == 'settings:setup-select' ? eventArguments[0] + '/' + eventArguments[2] : eventArguments[0]}"
+          }
+        ],
+        "accessibilityLabel": "${PendingSettingsAction == ActionKey ? pendingLabel : label}",
+        "role": "button",
+        "disabled": "${PendingSettingsAction != ''}",
+        "onPress": [
+          {
+            "type": "SetValue",
+            "componentId": "settingsForm",
+            "property": "PendingSettingsAction",
+            "value": "${ActionKey}"
+          },
+          {
+            "type": "Sequential",
+            "sequencer": "settingsRetry",
+            "commands": [
+              {
+                "type": "SetValue",
+                "delay": 10000,
+                "componentId": "settingsForm",
+                "property": "PendingSettingsAction",
+                "value": ""
+              }
+            ]
+          },
+          {
+            "type": "SendEvent",
+            "arguments": "${eventArguments}",
+            "components": "${components}"
+          },
+          {
+            "type": "SetValue",
+            "componentId": "settingsForm",
+            "property": "${clearDraft}",
+            "value": ""
+          }
+        ],
+        "item": {
+          "type": "Frame",
+          "backgroundColor": "#BCEFCF",
+          "borderRadius": "8dp",
+          "height": "100%",
+          "item": {
+            "type": "Text",
+            "height": "100%",
+            "paddingLeft": "16dp",
+            "textAlignVertical": "center",
+            "text": "${PendingSettingsAction == ActionKey ? pendingLabel : label}",
+            "color": "#142620",
+            "fontSize": "18dp",
+            "paddingRight": "16dp",
+            "maxLines": 2
+          }
+        }
+      }
     }
   },
   "mainTemplate": {
@@ -286,6 +366,10 @@
                   },
                   {
                     "name": "SetupField11",
+                    "value": ""
+                  },
+                  {
+                    "name": "DraftGiftCode",
                     "value": ""
                   }
                 ],
@@ -510,6 +594,67 @@
                           "settings:buy"
                         ],
                         "spacing": "4dp"
+                      },
+                      {
+                        "type": "Container",
+                        "when": "${settings.giftCodesEnabled && !settings.alertOnly && !settings.setupStep && !settings.dataErased}",
+                        "spacing": "12dp",
+                        "items": [
+                          {
+                            "type": "Text",
+                            "text": "Redeem a code",
+                            "fontSize": "22dp",
+                            "fontWeight": "700",
+                            "color": "#F5FAF1"
+                          },
+                          {
+                            "type": "Text",
+                            "when": "${settings.complimentaryUntil}",
+                            "text": "${'Complimentary Garbage Day Plus is active through ' + settings.complimentaryUntil + '.'}",
+                            "color": "#CEE2D4",
+                            "fontSize": "16dp"
+                          },
+                          {
+                            "type": "Text",
+                            "when": "${settings.amazonSubscriber}",
+                            "text": "An Amazon paid subscription is active. Manage it through Amazon.",
+                            "color": "#CEE2D4",
+                            "fontSize": "16dp"
+                          },
+                          {
+                            "type": "Text",
+                            "when": "${environment.disallowEditText}",
+                            "text": "Enter codes on an Echo Show that supports text entry.",
+                            "color": "#CEE2D4",
+                            "fontSize": "16dp"
+                          },
+                          {
+                            "type": "Field",
+                            "when": "${!environment.disallowEditText}",
+                            "label": "Gift code",
+                            "initial": "",
+                            "hint": "Enter your code",
+                            "limit": 80,
+                            "id": "giftCodeField",
+                            "field": "DraftGiftCode",
+                            "draft": "settingsForm",
+                            "spacing": "8dp"
+                          },
+                          {
+                            "type": "RedeemAction",
+                            "when": "${!environment.disallowEditText}",
+                            "label": "Redeem a code",
+                            "eventArguments": [
+                              "settings:redeem"
+                            ],
+                            "components": [
+                              "giftCodeField"
+                            ],
+                            "pendingLabel": "Redeeming code…",
+                            "clearDraft": "DraftGiftCode",
+                            "spacing": "6dp"
+                          }
+                        ]
                       },
                       {
                         "type": "Action",
@@ -869,7 +1014,9 @@
                         "type": "Action",
                         "label": "Confirm deletion for all Shows",
                         "pendingLabel": "Deleting data…",
-                        "eventArguments": ["settings:erase-all"],
+                        "eventArguments": [
+                          "settings:erase-all"
+                        ],
                         "spacing": "8dp"
                       },
                       {

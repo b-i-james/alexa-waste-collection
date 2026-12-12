@@ -90,6 +90,7 @@ def service():
         DynamoStore(table), send_devices,
         self_hosted=os.getenv("WASTE_SELF_HOSTED") == "true",
         widget_tests=os.getenv("WASTE_WIDGET_TEST_ENABLED") == "true",
+        gift_codes_enabled=os.getenv("WASTE_GIFT_CODES_ENABLED") == "true",
         provider_cipher=ProviderConfigCipher(boto3.client("kms"), provider_key) if provider_key else None,
     )
 
@@ -119,6 +120,21 @@ def refresh_entitlement(app, system, user_id, now):
     return None
 
 
+def complimentary_access_active(app, user_id, now):
+    """A gift unlock grants Plus access without authorizing an Amazon purchase."""
+    store = getattr(app, "store", None)
+    if store is None:
+        return False
+    until = store.get(user_id).get("complimentaryUntil")
+    if not isinstance(until, str):
+        return False
+    try:
+        expiry = datetime.fromisoformat(until.replace("Z", "+00:00"))
+    except ValueError:
+        return True
+    return expiry.tzinfo is None or expiry > now
+
+
 def settings_event(app, request, system, user_id, device_id, now, *, notice=""):
     address_issue = ""
     alert_only = False
@@ -136,9 +152,10 @@ def settings_event(app, request, system, user_id, device_id, now, *, notice=""):
                 message += " You can also ask to buy or cancel Garbage Day Plus."
             return speak(message)
         if name in {"BuySubscriptionIntent", "CancelSubscriptionIntent", "RefundSubscriptionIntent"}:
-            offer = refresh_entitlement(app, system, user_id, now) if commerce_enabled else None
             buying = name == "BuySubscriptionIntent"
-            if offer and ((buying and offer.purchasable) or (not buying and offer.mode_supported)):
+            gift_active = complimentary_access_active(app, user_id, now) if buying else False
+            offer = refresh_entitlement(app, system, user_id, now) if commerce_enabled else None
+            if offer and ((buying and offer.purchasable and not gift_active) or (not buying and offer.paid_until)):
                 return {"version": "1.0", "response": {
                     "directives": [commerce.directive("Buy" if buying else "Cancel", product)],
                     "shouldEndSession": True,
@@ -193,7 +210,8 @@ def settings_event(app, request, system, user_id, device_id, now, *, notice=""):
             if command in {"settings:buy", "settings:manage"} and not values:
                 offer = refresh_entitlement(app, system, user_id, now) if commerce_enabled else None
                 buying = command == "settings:buy"
-                if offer and ((buying and offer.purchasable) or (not buying and offer.paid_until)):
+                gift_active = complimentary_access_active(app, user_id, now) if buying else False
+                if offer and ((buying and offer.purchasable and not gift_active) or (not buying and offer.paid_until)):
                     return {"version": "1.0", "response": {
                         "directives": [commerce.directive("Buy" if buying else "Cancel", product)],
                         "shouldEndSession": True,
@@ -226,6 +244,20 @@ def settings_event(app, request, system, user_id, device_id, now, *, notice=""):
                 refresh_entitlement(app, system, user_id, now)
                 app.save_preferences(user_id, *values, now)
                 notice = "Reminder settings saved."
+            elif command == settings.REDEEM_CODE_COMMAND and not values:
+                components = request.get("components")
+                code = components.get(settings.REDEEM_CODE_COMPONENT) if isinstance(components, dict) else None
+                if not getattr(app, "gift_codes_enabled", False) or not display:
+                    notice = "Code redemption is unavailable."
+                elif not isinstance(code, str) or not code.strip():
+                    notice = "Enter a code to redeem it."
+                else:
+                    try:
+                        app.redeem_code(user_id, code, now)
+                    except (ValueError, RuntimeError):
+                        notice = "That code could not be redeemed. Check the code and try again."
+                    else:
+                        notice = "Garbage Day Plus is unlocked for one year. No subscription was started."
             elif command == "settings:clear" and not values:
                 app.clear_settings(user_id, device_id, now)
                 notice = "Address, schedule and chore names cleared."
@@ -260,8 +292,9 @@ def settings_event(app, request, system, user_id, device_id, now, *, notice=""):
         return silent(request["type"])
     result = settings.render(data | {
         "alertOnly": alert_only, "addressIssue": address_issue,
+        "giftCodesEnabled": getattr(app, "gift_codes_enabled", False) is True,
         "purchaseAvailable": bool(commerce_enabled and data.get("purchaseAvailable")),
-        "subscriptionManageable": bool(commerce_enabled and data.get("premium")),
+        "subscriptionManageable": bool(commerce_enabled and data.get("amazonSubscriber")),
     })
     if request["type"] == "Connections.Response":
         result["response"]["outputSpeech"] = {"type": "PlainText", "text": notice}

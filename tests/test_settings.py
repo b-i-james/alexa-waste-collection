@@ -36,6 +36,50 @@ class AlexaSetupTests(unittest.TestCase):
         self.assertNotIn("outputSpeech", result["response"])
         self.assertNotIn("sample street", str(result))
 
+    def test_gift_redemption_is_touch_gated_and_never_echoes_the_code(self):
+        app = Mock(gift_codes_enabled=True)
+        app.settings.return_value = {
+            "status": "idle", "premium": True, "amazonSubscriber": False,
+            "complimentaryUntil": "2027-12-10T00:00:00+00:00",
+        }
+        request = {
+            "type": handler.USER_EVENT, "token": settings.TOKEN,
+            "arguments": ["settings:redeem"], "components": {"giftCodeField": "SECRET-GIFT-CODE"},
+        }
+        result = handler.settings_event(app, request, self.system, "user", "device", self.now)
+        app.redeem_code.assert_called_once_with("user", "SECRET-GIFT-CODE", self.now)
+        self.assertNotIn("outputSpeech", result["response"])
+        self.assertNotIn("SECRET-GIFT-CODE", str(result))
+        payload = result["response"]["directives"][0]["datasources"]["settings"]
+        app.settings.assert_called_with("user", "device", self.now, "Garbage Day Plus is unlocked for one year. No subscription was started.")
+        self.assertTrue(payload["premium"])
+        self.assertFalse(payload["subscriptionManageable"])
+        self.assertEqual(payload["complimentaryUntil"], "2027-12-10T00:00:00+00:00")
+
+    def test_gift_redemption_is_disabled_by_default_and_rejects_missing_code(self):
+        request = {
+            "type": handler.USER_EVENT, "token": settings.TOKEN,
+            "arguments": ["settings:redeem"], "components": {"giftCodeField": "SECRET"},
+        }
+        for enabled, components in ((False, request["components"]), (True, {})):
+            with self.subTest(enabled=enabled), patch.object(settings, "render", wraps=settings.render):
+                app = Mock(gift_codes_enabled=enabled)
+                app.settings.return_value = {"status": "idle"}
+                result = handler.settings_event(app, request | {"components": components}, self.system, "user", "device", self.now)
+                app.redeem_code.assert_not_called()
+                self.assertNotIn("SECRET", str(result))
+
+    def test_subscription_manage_action_requires_amazon_entitlement(self):
+        product = "amzn1.adg.product.fixture"
+        request = {"type": handler.USER_EVENT, "token": settings.TOKEN, "arguments": ["settings:manage"]}
+        app = Mock(self_hosted=False)
+        app.settings.return_value = {"status": "idle", "premium": True, "amazonSubscriber": False}
+        with patch.dict(os.environ, {"WASTE_PRODUCT_ID": product}), patch.object(
+            settings, "verify_subscription", return_value=settings.Subscription(mode_supported=True),
+        ):
+            result = handler.settings_event(app, request, self.system | {"apiAccessToken": "token"}, "user", "device", self.now)
+        self.assertEqual(result["response"]["directives"][0]["type"], "Alexa.Presentation.APL.RenderDocument")
+
     def test_address_permission_denial_has_visual_fallback(self):
         app = Mock()
         app.settings.return_value = {"status": "idle"}
@@ -86,7 +130,7 @@ class AlexaSetupTests(unittest.TestCase):
 
     def test_purchase_button_requires_amazon_to_confirm_purchasability(self):
         app = Mock(self_hosted=False)
-        app.settings.return_value = {"status": "idle", "premium": False}
+        app.settings.return_value = {"status": "idle", "premium": False, "amazonSubscriber": False}
         product = "amzn1.adg.product.fixture"
         request = {"type": handler.USER_EVENT, "token": settings.TOKEN, "arguments": ["settings:buy"]}
         system = self.system | {"apiAccessToken": "test-token"}
@@ -101,7 +145,7 @@ class AlexaSetupTests(unittest.TestCase):
 
     def test_purchase_callback_requires_verified_entitlement_to_unlock_sync(self):
         app = Mock(self_hosted=False)
-        app.settings.return_value = {"status": "idle", "premium": False}
+        app.settings.return_value = {"status": "idle", "premium": False, "amazonSubscriber": False}
         product = "amzn1.adg.product.fixture"
         system = self.system | {"apiAccessToken": "test-token"}
         request = {"type": "Connections.Response", "name": "Buy", "status": {"code": "200"},
@@ -115,7 +159,7 @@ class AlexaSetupTests(unittest.TestCase):
             app.set_entitlement.assert_called_once_with("user", None, purchasable=False)
             expiry = "2027-01-01T00:00:00+00:00"
             verify.return_value = settings.Subscription(paid_until=expiry)
-            app.settings.return_value["premium"] = True
+            app.settings.return_value.update(premium=True, amazonSubscriber=True)
             result = handler.settings_event(app, request, system, "user", "device", self.now)
             app.settings.assert_called_with("user", "device", self.now, "Done sync is on across your Echo Shows.")
             self.assertTrue(result["response"]["directives"][0]["datasources"]["settings"]["subscriptionManageable"])
@@ -145,11 +189,14 @@ class VoiceCommerceTests(unittest.TestCase):
         return {"type": "IntentRequest", "intent": {"name": name}}
 
     def test_voice_buy_and_cancel_use_amazon_flows(self):
-        with patch.dict(os.environ, {"WASTE_PRODUCT_ID": self.product}), patch.object(
-            settings, "verify_subscription", return_value=settings.Subscription(purchasable=True, mode_supported=True),
-        ):
-            for name, action in (("BuySubscriptionIntent", "Buy"), ("CancelSubscriptionIntent", "Cancel"), ("RefundSubscriptionIntent", "Cancel")):
-                with self.subTest(name=name):
+        responses = (
+            ("BuySubscriptionIntent", "Buy", settings.Subscription(purchasable=True, mode_supported=True)),
+            ("CancelSubscriptionIntent", "Cancel", settings.Subscription(paid_until="2027-12-10T00:00:00+00:00", mode_supported=True)),
+            ("RefundSubscriptionIntent", "Cancel", settings.Subscription(paid_until="2027-12-10T00:00:00+00:00", mode_supported=True)),
+        )
+        with patch.dict(os.environ, {"WASTE_PRODUCT_ID": self.product}):
+            for name, action, offer in responses:
+                with self.subTest(name=name), patch.object(settings, "verify_subscription", return_value=offer):
                     result = handler.settings_event(self.app, self.intent(name), self.system, "user", "device", self.now)
                     self.assertEqual(result["response"]["directives"], [commerce.directive(action, self.product)])
 
@@ -179,7 +226,33 @@ class VoiceCommerceTests(unittest.TestCase):
             self.assertNotIn("directives", result["response"])
             with patch.dict(os.environ, {"WASTE_ALLOW_TEST_ISP": "true"}):
                 result = handler.settings_event(self.app, self.intent("RefundSubscriptionIntent"), self.system, "user", "device", self.now)
-                self.assertEqual(result["response"]["directives"][0]["name"], "Cancel")
+                self.assertNotIn("directives", result["response"])
+
+    def test_voice_refund_only_runs_for_verified_amazon_paid_entitlement(self):
+        item = {
+            "productId": self.product, "type": "SUBSCRIPTION", "entitled": "ENTITLED",
+            "purchaseMode": "LIVE", "endTime": "2027-12-10T00:00:00Z",
+        }
+        with patch.dict(os.environ, {"WASTE_PRODUCT_ID": self.product}), patch.object(settings, "alexa_get", return_value=item):
+            result = handler.settings_event(self.app, self.intent("RefundSubscriptionIntent"), self.system, "user", "device", self.now)
+        self.assertEqual(result["response"]["directives"][0]["name"], "Cancel")
+
+    def test_complimentary_access_does_not_offer_voice_or_touch_amazon_purchase(self):
+        self.app.store = Mock()
+        self.app.store.get.return_value = {"complimentaryUntil": "2027-12-10T00:00:00+00:00"}
+        self.app.settings.return_value = {"status": "idle", "premium": True, "complimentaryUntil": "2027-12-10T00:00:00+00:00"}
+        with patch.dict(os.environ, {"WASTE_PRODUCT_ID": self.product}), patch.object(
+            settings, "verify_subscription", return_value=settings.Subscription(purchasable=True, mode_supported=True),
+        ):
+            voice = handler.settings_event(self.app, self.intent("BuySubscriptionIntent"), self.system, "user", "device", self.now)
+            touch = handler.settings_event(
+                self.app,
+                {"type": handler.USER_EVENT, "token": settings.TOKEN, "arguments": ["settings:buy"]},
+                self.system, "user", "device", self.now,
+            )
+        for result in (voice, touch):
+            directives = result["response"].get("directives", [])
+            self.assertNotIn(commerce.directive("Buy", self.product), directives)
 
     def test_voice_callback_continues_without_claiming_unverified_purchase(self):
         request = {"type": "Connections.Response", "name": "Buy", "token": commerce.directive("Buy", self.product)["token"], "status": {"code": "200"}, "payload": {"productId": self.product, "purchaseResult": "ACCEPTED"}}

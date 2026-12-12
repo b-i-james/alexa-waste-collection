@@ -173,6 +173,25 @@ class SettingsLayoutTests(unittest.TestCase):
         self.assertIn('pendingLabel', buy)
         self.assertNotIn('price', json.dumps(controls).lower())
 
+    def test_code_redemption_is_feature_gated_near_subscription_settings_and_clears_after_submit(self):
+        redemption = next(node for node in self.address['items'] if node.get('type') == 'Container' and node.get('when') == '${settings.giftCodesEnabled && !settings.alertOnly && !settings.setupStep && !settings.dataErased}')
+        self.assertGreater(self.address['items'].index(redemption), 0)
+        self.assertLess(self.address['items'].index(redemption), next(i for i, node in enumerate(self.address['items']) if node.get('field') == 'DraftAddress'))
+        field = next(node for node in redemption['items'] if node.get('label') == 'Gift code')
+        self.assertEqual(field['type'], 'Field')
+        self.assertEqual(field['field'], 'DraftGiftCode')
+        action = next(node for node in redemption['items'] if node.get('type') == 'RedeemAction')
+        self.assertEqual(action['eventArguments'], ['settings:redeem'])
+        self.assertEqual(action['components'], ['giftCodeField'])
+        self.assertEqual(action['clearDraft'], 'DraftGiftCode')
+        submit = self.document['layouts']['RedeemAction']['item']['onPress'][-1]
+        self.assertEqual(submit, {
+            'type': 'SetValue', 'componentId': 'settingsForm',
+            'property': '${clearDraft}', 'value': '',
+        })
+        self.assertIn('complimentaryUntil', json.dumps(redemption))
+        self.assertIn('amazonSubscriber', json.dumps(redemption))
+
     def test_paid_features_stay_by_manual_reminders_and_chore_controls(self):
         manual_sync = next(node for node in self.address['items'] if node.get('type') == 'Container' and node.get('when') == "${(settings.addressConfigured || settings.pickupId) && settings.manual}")
         self.assertIn('Sync manual schedules across all my devices', json.dumps(manual_sync))

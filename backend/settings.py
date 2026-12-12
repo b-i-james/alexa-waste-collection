@@ -11,6 +11,8 @@ from urllib.request import Request, urlopen
 
 API = "https://api.amazonalexa.com"
 TOKEN = "waste-settings"
+REDEEM_CODE_COMMAND = "settings:redeem"
+REDEEM_CODE_COMPONENT = "giftCodeField"
 DOCUMENT = json.loads(Path(__file__).with_name("settings.apl.json").read_text())
 
 
