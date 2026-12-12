@@ -34,6 +34,18 @@ TIMEZONE_FIELD = {
     "hint": "Eastern, Central, Mountain, Pacific, Arizona, Alaska, Aleutian or Hawaii",
 }
 MANUAL_ID = "manual"
+CALENDAR_LINK_ID = "recollect"
+LOCAL_CALENDAR_TIMEZONES = {
+    "city-of-apopka-fl": "America/New_York",
+    "city-of-austin-tx": "America/Chicago",
+    "city-of-bloomington": "America/Indiana/Indianapolis",
+    "city-of-georgetown-tx": "America/Chicago",
+    "city-of-houston-tx": "America/Chicago",
+    "city-of-mckinney-tx": "America/Chicago",
+    "city-of-orlando-fl": "America/New_York",
+    "rogue-disposal-recycling-medford-or": "America/Los_Angeles",
+    "university-park-tx": "America/Chicago",
+}
 MANUAL_PROVIDER = {
     "id": MANUAL_ID, "label": "Create a manual schedule", "module": "manual",
     "fields": [
@@ -80,7 +92,7 @@ def catalog_timezone(provider):
         return "America/Chicago"
     if provider["module"] == "talgov_com":
         return "America/New_York"
-    zone = provider.get("timezone")
+    zone = LOCAL_CALENDAR_TIMEZONES.get(provider.get("id")) or provider.get("timezone")
     if not zone:
         return None
     try:
@@ -96,23 +108,36 @@ def source_key(provider):
 def current_step(draft):
     if draft.get("country") != "US":
         return "country"
+    if draft.get("provider"):
+        return "details"
     if not draft.get("region"):
-        return "region"
-    if not draft.get("provider"):
-        return "provider"
-    return "details"
+        return "address"
+    return "provider"
+
+
+def previous_step(draft):
+    step = current_step(draft)
+    if step == "details":
+        if draft.get("providerInferred"):
+            return {"country": "US"}
+        return {key: value for key, value in draft.items() if key != "provider"}
+    if step == "provider":
+        return {"country": "US"}
+    return {}
 
 
 def view(draft, available):
     step = current_step(draft)
     result = {"setupStep": step}
+    if step == "address":
+        return result | {"setupUseDeviceAddress": True}
     if step == "details":
         provider = provider_by_id(draft["provider"])
         if provider and available(provider):
             result.update(setupProvider=provider["id"], setupProviderLabel=provider["label"],
                           setupFields=fields(provider),
                           setupManual=provider["id"] == MANUAL_ID,
-                          setupUseDeviceAddress=provider["module"] == "seattle_gov")
+                          setupUseDeviceAddress=provider["module"] == "seattle_gov" and "candidates" not in draft)
             key = source_key(provider)
             if key in {"nyc_gov", "sanantonio_gov", "talgov_com"}:
                 result["setupProviderNote"] = "This provider supplies regular collection days. Check its holiday notices for exceptions."
@@ -123,8 +148,13 @@ def view(draft, available):
         result["setupStep"] = step
     if step == "country":
         options = COUNTRIES.items()
-    elif step == "region":
-        options = REGIONS.items()
+    elif "candidates" in draft:
+        local = [provider_by_id(key) for key in draft["candidates"]]
+        options = [(provider["id"], provider["label"]) for provider in local if provider and available(provider)]
+        if not options and available(provider_by_id(CALENDAR_LINK_ID)):
+            options.append((CALENDAR_LINK_ID, "Use a collection calendar link"))
+            result["setupProviderNote"] = "We couldn't match a local provider. You can use a calendar link or enter your schedule."
+        options.append((MANUAL_ID, MANUAL_PROVIDER["label"]))
     else:
         options = [(MANUAL_ID, MANUAL_PROVIDER["label"]), *(
             (provider["id"], provider["label"] + ("" if available(provider) else " (coming later)"))
@@ -141,11 +171,14 @@ def select(draft, step, choice, available):
         if choice != "US":
             raise ValueError(OUTSIDE_US)
         return {"country": choice}
-    if step == "region" and choice in REGIONS:
-        return {"country": "US", "region": choice}
     if step == "provider":
         if choice == MANUAL_ID:
             return draft | {"provider": choice}
+        if "candidates" in draft:
+            options = view(draft, available)["setupOptions"]
+            if any(option["id"] == choice for option in options):
+                return draft | {"provider": choice}
+            raise ValueError("Choose an option from this screen.")
         for provider in providers_for(draft["region"]):
             if provider["id"] == choice:
                 if not available(provider):

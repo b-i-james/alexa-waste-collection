@@ -19,8 +19,10 @@ The [coverage CSV](us-upstream-coverage.csv) lists all 73 programs, their states
 ## Pilot setup and coverage
 
 1. Open Garbage Day settings on an Echo Show and choose **United States**.
-2. Select your state, then choose a city, county, local program, or hauler. The form asks for that provider's fields. For example, Seattle takes a street address and can use the Echo's saved address with permission. Pittsburgh asks separately for house number, street name, and ZIP code.
-3. If the automatic lookup is unavailable, select **Create a manual schedule**. Enter the first pickup date for each bin you use and choose weekly or every other week. Select the local time zone. The hosted free plan saves the schedule and Done status for this Show. The hosted paid plan syncs both across Shows. Self-hosting includes syncing.
+2. Use the address saved on the Echo or enter your street, city, state, and ZIP code. Garbage Day matches the city and state to its supported providers and uses the provider's lookup to check service at the address. It opens the provider chooser when more than one local option matches. Providers that require a calendar link ask for it after the address step.
+3. If automatic lookup is unavailable, use a supported calendar link or select **Create a manual schedule**. Enter the first pickup date for each bin you use and choose weekly or every other week. Select the local time zone. The hosted free plan saves the schedule and Done status for this Show. The hosted paid plan syncs both across Shows. Self-hosting includes syncing.
+
+Setup stores the state and candidate provider IDs while the chooser is open. Street addresses and ZIP codes are kept out of setup drafts. The address goes to the matched provider for lookup. Seattle saves a premises ID, and other integrated address providers use encrypted configuration for refresh.
 
 Manual schedules repeat the dates you enter. They do not automatically shift for holidays. Regular-weekday providers may publish holiday corrections separately.
 
@@ -30,6 +32,6 @@ Manual schedules repeat the dates you enter. They do not automatically shift for
 | Pittsburgh | 1 | Dated pickup response exercised with synthetic fixtures. |
 | New York City, San Antonio, Tallahassee | 3 | Regular weekdays exercised with synthetic fixtures. Holiday exceptions require verification. |
 | ReCollect | 22 | Limited to documented HTTPS feed hosts. Synthetic fixtures cover all-day single events and simple weekly recurrence. Exceptions, overrides, timed events, and unsupported recurrence fail closed. Provider feeds still need live verification. |
-| Pending adapter | 46 | Entries remain listed for discovery, and manual setup is available. |
+| Pending adapter | 46 | Entries remain in the catalog for discovery, and manual setup is available. |
 
 Build the Lambda with `python3 scripts/package.py --us-pilot` to include ReCollect. Non-Seattle automatic lookup requires the dedicated KMS key in [AWS setup](aws.md) because refresh may need the original provider fields. Manual schedules require no address or KMS key.

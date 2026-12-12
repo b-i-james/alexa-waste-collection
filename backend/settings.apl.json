@@ -411,7 +411,7 @@
                       },
                       {
                         "type": "Text",
-                        "when": "${settings.setupStep == 'provider' && settings.setupProviderNote}",
+                        "when": "${settings.setupProviderNote}",
                         "text": "${settings.setupProviderNote}",
                         "fontSize": "17dp",
                         "color": "#F5FAF1",
@@ -452,7 +452,7 @@
                       {
                         "type": "Text",
                         "when": "${settings.setupStep == 'address' && (settings.setupAddressIssue || settings.addressIssue)}",
-                        "text": "${settings.setupAddressIssue || settings.addressIssue}",
+                        "text": "${settings.setupAddressIssue || (settings.addressIssue == 'permission' ? 'Allow Device Address in the Alexa app, or enter your address below.' : settings.addressIssue == 'unsupported' ? 'The saved address is outside the United States. Enter your U.S. collection address below.' : 'Alexa doesn’t have a complete saved address for this Show. Enter your address below.')}",
                         "fontSize": "16dp",
                         "color": "#F9CE78",
                         "spacing": "6dp"
@@ -469,7 +469,7 @@
                       },
                       {
                         "type": "Field",
-                        "when": "${settings.setupStep == 'address'}",
+                        "when": "${settings.setupStep == 'address' && !environment.disallowEditText}",
                         "label": "Street address",
                         "hint": "Street and number",
                         "initial": "",
@@ -481,7 +481,7 @@
                       },
                       {
                         "type": "Field",
-                        "when": "${settings.setupStep == 'address'}",
+                        "when": "${settings.setupStep == 'address' && !environment.disallowEditText}",
                         "label": "City",
                         "hint": "City",
                         "initial": "",
@@ -493,9 +493,9 @@
                       },
                       {
                         "type": "Field",
-                        "when": "${settings.setupStep == 'address'}",
-                        "label": "State or region",
-                        "hint": "State or region",
+                        "when": "${settings.setupStep == 'address' && !environment.disallowEditText}",
+                        "label": "State",
+                        "hint": "State name or abbreviation",
                         "initial": "",
                         "limit": 80,
                         "field": "setupState",
@@ -505,9 +505,9 @@
                       },
                       {
                         "type": "Field",
-                        "when": "${settings.setupStep == 'address'}",
-                        "label": "ZIP or postal code",
-                        "hint": "ZIP or postal code",
+                        "when": "${settings.setupStep == 'address' && !environment.disallowEditText}",
+                        "label": "ZIP code",
+                        "hint": "5 digits or ZIP+4",
                         "initial": "",
                         "limit": 24,
                         "field": "setupZip",
@@ -517,7 +517,7 @@
                       },
                       {
                         "type": "Action",
-                        "when": "${settings.setupStep == 'address'}",
+                        "when": "${settings.setupStep == 'address' && !environment.disallowEditText}",
                         "label": "Continue",
                         "pendingLabel": "Checking address…",
                         "eventArguments": [

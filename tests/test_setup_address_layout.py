@@ -15,10 +15,11 @@ class SetupAddressLayoutTests(unittest.TestCase):
         cls.nodes = cls.setup['items']
 
     def test_address_step_collects_full_address_with_contract_ids(self):
-        fields = [node for node in self.nodes if node.get('type') == 'Field' and node.get('when') == "${settings.setupStep == 'address'}"]
+        address_entry = "${settings.setupStep == 'address' && !environment.disallowEditText}"
+        fields = [node for node in self.nodes if node.get('type') == 'Field' and node.get('when') == address_entry]
         self.assertEqual([field['id'] for field in fields], ['setupStreet', 'setupCity', 'setupState', 'setupZip'])
         self.assertEqual([field['field'] for field in fields], ['setupStreet', 'setupCity', 'setupState', 'setupZip'])
-        submit = next(node for node in self.nodes if node.get('label') == 'Continue' and node.get('when') == "${settings.setupStep == 'address'}")
+        submit = next(node for node in self.nodes if node.get('label') == 'Continue' and node.get('when') == address_entry)
         self.assertEqual(submit['eventArguments'], ['settings:setup-address'])
         self.assertEqual(submit['components'], ['setupStreet', 'setupCity', 'setupState', 'setupZip'])
 
@@ -49,7 +50,8 @@ class SetupAddressLayoutTests(unittest.TestCase):
         cancel = next(node for node in self.nodes if node.get('label') == 'Keep current provider')
         self.assertEqual(cancel['eventArguments'], ['settings:setup-cancel'])
         issue = next(node for node in self.nodes if node.get('when') == "${settings.setupStep == 'address' && (settings.setupAddressIssue || settings.addressIssue)}")
-        self.assertEqual(issue['text'], '${settings.setupAddressIssue || settings.addressIssue}')
+        self.assertIn('Allow Device Address in the Alexa app', issue['text'])
+        self.assertIn('Enter your U.S. collection address below', issue['text'])
 
 
 if __name__ == '__main__':

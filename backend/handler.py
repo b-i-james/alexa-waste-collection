@@ -8,7 +8,7 @@ from time import perf_counter
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from backend import commerce, settings, us_setup, widget_test
+from backend import commerce, settings, setup_address, us_setup, widget_test
 from backend.provider_privacy import ProviderConfigCipher, ProviderConfigError
 from backend.service import WasteService
 from backend.store import DynamoStore
@@ -240,6 +240,16 @@ def settings_event(app, request, system, user_id, device_id, now, *, notice=""):
                 app.edit_setup(user_id, device_id, cancel=True)
             elif command == "settings:setup-select" and len(values) == 2:
                 app.edit_setup(user_id, device_id, step=values[0], choice=values[1])
+            elif command == "settings:setup-skip-address" and not values:
+                app.edit_setup(user_id, device_id, skip_address=True)
+            elif command in {"settings:setup-address", "settings:setup-address-device"} and not values:
+                if command == "settings:setup-address-device":
+                    address = settings.full_device_address(system)
+                else:
+                    address = setup_address.manual_address(request.get("components"))
+                if app.accept_setup_address(user_id, device_id, address, now):
+                    notice = "Collection schedule saved."
+                    app.publish(user_id, now)
             elif command == "settings:setup-device" and len(values) == 1:
                 app.save_setup(user_id, device_id, values[0], {}, now, alexa_address=settings.device_address(system))
                 notice = "Alexa device address saved."

@@ -14,7 +14,7 @@ class AlexaSetupTests(unittest.TestCase):
 
     def test_setup_by_voice_explains_us_only_and_accepts_us(self):
         app = Mock()
-        app.settings.return_value = {"status": "idle", "setupStep": "region"}
+        app.settings.return_value = {"status": "idle", "setupStep": "address"}
         slot = {"value": "Canada"}
         request = {"type": "IntentRequest", "intent": {
             "name": "SetupCollectionIntent", "slots": {"country": slot},
@@ -35,6 +35,25 @@ class AlexaSetupTests(unittest.TestCase):
         app.save_address.assert_called_once_with("fixture-user", "sample street", self.now)
         self.assertNotIn("outputSpeech", result["response"])
         self.assertNotIn("sample street", str(result))
+
+    def test_first_time_setup_uses_full_saved_alexa_address_outside_seattle(self):
+        app = Mock()
+        app.settings.return_value = {"status": "idle"}
+        app.accept_setup_address.return_value = True
+        request = {"type": handler.USER_EVENT, "token": settings.TOKEN,
+                   "arguments": ["settings:setup-address-device"]}
+        with patch.object(settings, "alexa_get", return_value={
+            "countryCode": "US", "stateOrRegion": "TX", "city": "San Antonio",
+            "addressLine1": "42 Synthetic Lane", "postalCode": "78205",
+        }):
+            result = handler.settings_event(app, request, self.system, "user", "device", self.now)
+        app.accept_setup_address.assert_called_once_with(
+            "user", "device", {"street": "42 Synthetic Lane", "city": "San Antonio", "region": "TX", "zip": "78205"},
+            self.now,
+        )
+        app.publish.assert_called_once_with("user", self.now)
+        self.assertNotIn("outputSpeech", result["response"])
+        self.assertNotIn("Synthetic Lane", str(result))
 
     def test_gift_redemption_is_touch_gated_and_never_echoes_the_code(self):
         app = Mock(gift_codes_enabled=True)

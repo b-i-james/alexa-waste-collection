@@ -127,14 +127,11 @@ class ServiceTests(unittest.TestCase):
             self.app.edit_setup(USER, FIRST, step="country", choice="other")
         self.app.edit_setup(USER, FIRST, step="country", choice="US")
         self.assertEqual(self.app.settings(USER, SECOND, ACTIVE)["setupStep"], "country")
-        self.app.edit_setup(USER, FIRST, step="region", choice="PA")
-        self.app.edit_setup(USER, FIRST, step="provider", choice="city-of-pittsburgh")
-        self.assertEqual(len(self.app.settings(USER, FIRST, ACTIVE)["setupFields"]), 3)
-        components = {"setupField0": {"text": "42"}, "setupField1": "Synthetic Lane",
-                      "setupField2": "15201", "setupField3": None}
+        self.assertEqual(self.app.settings(USER, FIRST, ACTIVE)["setupStep"], "address")
+        address = {"street": "42 Synthetic Lane", "city": "Pittsburgh", "region": "PA", "zip": "15201"}
         schedule = SimpleNamespace(pickups=(service.seattle.Pickup(service.date(2026, 12, 10), True, False),))
         with patch("backend.us_sources.get_collections", return_value=schedule) as provider:
-            self.app.save_setup(USER, FIRST, "city-of-pittsburgh", components, ACTIVE)
+            self.assertTrue(self.app.accept_setup_address(USER, FIRST, address, ACTIVE))
             provider.assert_called_once_with("pgh_st", cipher.decrypt.return_value, "America/New_York")
             profile = self.store.user["profile"]
             self.assertEqual(profile["providerConfig"], "opaque")
@@ -143,6 +140,48 @@ class ServiceTests(unittest.TestCase):
             self.assertNotIn("setupStep", self.app.settings(USER, FIRST, ACTIVE))
             self.app.refresh_calendar(USER, profile, ACTIVE)
             cipher.decrypt.assert_called_once_with(USER, "city-of-pittsburgh", "opaque")
+
+    def test_address_based_choices_only_offer_local_providers_and_manual_fallback(self):
+        self.store.user.pop("profile")
+        self.app.provider_cipher = Mock()
+        self.app.edit_setup(USER, FIRST, step="country", choice="US")
+        address = {"street": "42 Synthetic Lane", "city": "Austin", "region": "TX", "zip": "78701"}
+        with patch("backend.service.setup_address.local_providers",
+                   return_value=["city-of-austin-tx", "waste-connections"]):
+            self.assertFalse(self.app.accept_setup_address(USER, FIRST, address, ACTIVE))
+        view = self.app.settings(USER, FIRST, ACTIVE)
+        self.assertEqual(view["setupStep"], "provider")
+        self.assertEqual([item["id"] for item in view["setupOptions"]],
+                         ["city-of-austin-tx", "waste-connections", "manual"])
+        self.assertNotIn("Synthetic Lane", json.dumps(self.store.user))
+        with self.assertRaises(ValueError):
+            self.app.edit_setup(USER, FIRST, step="provider", choice="city-of-san-antonio")
+
+    def test_unmatched_address_can_use_a_calendar_link_or_manual_schedule(self):
+        self.store.user.pop("profile")
+        self.app.provider_cipher = Mock()
+        self.app.edit_setup(USER, FIRST, step="country", choice="US")
+        address = {"street": "42 Synthetic Lane", "city": "Blackrock", "region": "AK", "zip": "99701"}
+        self.assertFalse(self.app.accept_setup_address(USER, FIRST, address, ACTIVE))
+        view = self.app.settings(USER, FIRST, ACTIVE)
+        self.assertEqual(view["setupStep"], "provider")
+        self.assertEqual([item["id"] for item in view["setupOptions"]], ["recollect", "manual"])
+        self.app.edit_setup(USER, FIRST, back=True)
+        self.assertEqual(self.app.settings(USER, FIRST, ACTIVE)["setupStep"], "address")
+
+    def test_one_calendar_provider_asks_only_for_its_calendar_url(self):
+        self.store.user.pop("profile")
+        self.app.provider_cipher = Mock()
+        self.app.edit_setup(USER, FIRST, step="country", choice="US")
+        address = {"street": "42 Synthetic Lane", "city": "Austin", "region": "TX", "zip": "78701"}
+        with patch("backend.service.setup_address.local_providers", return_value=["city-of-austin-tx"]):
+            self.assertFalse(self.app.accept_setup_address(USER, FIRST, address, ACTIVE))
+        view = self.app.settings(USER, FIRST, ACTIVE)
+        self.assertEqual(view["setupStep"], "details")
+        self.assertEqual([field["id"] for field in view["setupFields"]], ["url"])
+        self.assertNotIn("Synthetic Lane", json.dumps(self.store.user))
+        self.app.edit_setup(USER, FIRST, back=True)
+        self.assertEqual(self.app.settings(USER, FIRST, ACTIVE)["setupStep"], "address")
 
     def test_existing_seattle_profile_can_cancel_provider_change(self):
         self.app.edit_setup(USER, FIRST, start=True)
@@ -153,8 +192,8 @@ class ServiceTests(unittest.TestCase):
 
     def test_manual_setup_is_free_per_device_and_syncs_only_while_entitled(self):
         self.store.user.pop("profile")
-        for step, choice in (("country", "US"), ("region", "AK"), ("provider", "manual")):
-            self.app.edit_setup(USER, FIRST, step=step, choice=choice)
+        self.app.edit_setup(USER, FIRST, step="country", choice="US")
+        self.app.edit_setup(USER, FIRST, skip_address=True)
         self.assertTrue(self.app.settings(USER, FIRST, ACTIVE)["setupManual"])
         self.app.save_setup(USER, FIRST, "manual", {
             "setupField0": "2026-12-10", "setupField2": "2026-12-10",

@@ -9,6 +9,8 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
+from backend import setup_address
+
 API = "https://api.amazonalexa.com"
 TOKEN = "waste-settings"
 REDEEM_CODE_COMMAND = "settings:redeem"
@@ -35,10 +37,10 @@ def alexa_get(system, path):
         return json.load(response)
 
 
-def device_address(system):
+def device_address_data(system):
     device = quote(system["device"]["deviceId"], safe="")
     try:
-        address = alexa_get(system, f"/v1/devices/{device}/settings/address")
+        return alexa_get(system, f"/v1/devices/{device}/settings/address")
     except HTTPError as error:
         if error.code == 401:
             raise ValueError("Close and reopen this screen, or enter your street address here.") from None
@@ -47,6 +49,22 @@ def device_address(system):
         if error.code == 404:
             raise DeviceAddressIssue("missing") from None
         raise
+
+
+def full_device_address(system):
+    data = device_address_data(system)
+    if not isinstance(data, dict) or not data.get("countryCode"):
+        raise DeviceAddressIssue("missing")
+    if data["countryCode"] != "US":
+        raise DeviceAddressIssue("unsupported")
+    try:
+        return setup_address.alexa_address(data)
+    except ValueError:
+        raise DeviceAddressIssue("missing") from None
+
+
+def device_address(system):
+    address = device_address_data(system)
     street = address.get("addressLine1")
     if not isinstance(street, str) or not street.strip():
         raise DeviceAddressIssue("missing")

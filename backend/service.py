@@ -11,7 +11,7 @@ from time import sleep
 from zoneinfo import ZoneInfo
 from uuid import uuid4
 
-from backend import manual_schedule, reminders, rotation, seattle, us_setup, widget_test
+from backend import manual_schedule, reminders, rotation, seattle, setup_address, us_setup, widget_test
 from backend.provider_privacy import ProviderConfigError
 
 ZONE = ZoneInfo("America/Los_Angeles")
@@ -502,7 +502,8 @@ class WasteService:
 
         return us_sources.supported(us_setup.source_key(provider))
 
-    def edit_setup(self, user_id, device_id, *, step=None, choice=None, start=False, back=False, cancel=False):
+    def edit_setup(self, user_id, device_id, *, step=None, choice=None, start=False, back=False, cancel=False,
+                   skip_address=False):
         def update(record):
             drafts = record.get("setupByDevice", {})
             if cancel:
@@ -511,15 +512,45 @@ class WasteService:
             if start:
                 draft = {}
             elif back:
-                draft = current.copy()
-                draft.pop({"region": "country", "provider": "region", "details": "provider"}.get(
-                    us_setup.current_step(current), "country",
-                ), None)
+                draft = us_setup.previous_step(current)
+            elif skip_address:
+                if us_setup.current_step(current) != "address":
+                    raise ValueError("Start with your country before setting up a schedule.")
+                draft = current | {"provider": us_setup.MANUAL_ID}
             else:
                 draft = us_setup.select(current, step, choice, self.provider_available)
             return record | {"setupByDevice": drafts | {device_id: draft}}
 
         self.change(user_id, update, settings_generation=self.settings_generation(user_id))
+
+    def accept_setup_address(self, user_id, device_id, address, now):
+        generation = self.settings_generation(user_id)
+        current = self.store.get(user_id).get("setupByDevice", {}).get(device_id, {})
+        if us_setup.current_step(current) != "address":
+            raise ValueError("This setup screen changed. Start again to change your collection address.")
+
+        candidates = setup_address.local_providers(address, self.provider_available)
+        draft = current | {"region": address["region"], "candidates": candidates}
+        if len(candidates) == 1:
+            provider = us_setup.provider_by_id(candidates[0])
+            values = setup_address.provider_values(provider, address)
+            if all(field["id"] in values for field in us_setup.fields(provider) if field["required"]):
+                self.lookup_setup_provider(user_id, device_id, current, provider, values, now, generation)
+                return True
+            draft["provider"] = provider["id"]
+            draft["providerInferred"] = True
+        elif not candidates and not self.provider_available(us_setup.provider_by_id(us_setup.CALENDAR_LINK_ID)):
+            draft["provider"] = us_setup.MANUAL_ID
+            draft["providerInferred"] = True
+
+        def update(record):
+            drafts = record.get("setupByDevice", {})
+            if drafts.get(device_id) != current:
+                raise ValueError("This setup screen changed. Start again to change your collection address.")
+            return record | {"setupByDevice": drafts | {device_id: draft}}
+
+        self.change(user_id, update, settings_generation=generation)
+        return False
 
     def save_setup(self, user_id, device_id, provider_id, components, now, *, alexa_address=None):
         generation = self.settings_generation(user_id)
@@ -528,28 +559,30 @@ class WasteService:
         provider = us_setup.provider_by_id(provider_id)
         if provider is None or current.get("provider") != provider_id or not self.provider_available(provider):
             raise ValueError("This setup screen changed. Choose your provider again.")
-        config = {}
         if provider_id == us_setup.MANUAL_ID:
             values = us_setup.read_inputs(provider, components)
             timezone = us_setup.timezone(provider, values)
             self.save_manual_setup(user_id, device_id, us_setup.manual_rules(values), timezone, now, settings_generation=generation)
             return
+        if alexa_address is not None and provider["module"] != "seattle_gov":
+            raise ValueError("Enter the fields required by this provider.")
+        values = us_setup.read_inputs(provider, components) if alexa_address is None else {"address": alexa_address}
+        self.lookup_setup_provider(user_id, device_id, current, provider, values, now, generation)
+
+    def lookup_setup_provider(self, user_id, device_id, draft, provider, values, now, generation):
+        config = {}
         if provider["module"] == "seattle_gov":
-            values = us_setup.read_inputs(provider, components) if alexa_address is None else {"address": alexa_address}
             schedule = self.lookup(address=values["address"])
         else:
             from backend import us_sources
 
-            if alexa_address is not None:
-                raise ValueError("Enter the fields required by this provider.")
-            values = us_setup.read_inputs(provider, components)
             timezone = us_setup.timezone(provider, values)
             schedule = us_sources.get_collections(us_setup.source_key(provider), provider.get("defaults", {}) | values, timezone)
             config = {
-                "providerId": provider_id, "timezone": timezone,
-                "providerConfig": self.provider_cipher.encrypt(user_id, provider_id, values),
+                "providerId": provider["id"], "timezone": timezone,
+                "providerConfig": self.provider_cipher.encrypt(user_id, provider["id"], values),
             }
-        self.save_schedule(user_id, schedule, now, config=config, setup=(device_id, provider_id), settings_generation=generation)
+        self.save_schedule(user_id, schedule, now, config=config, setup=(device_id, draft), settings_generation=generation)
 
     def save_manual_setup(self, user_id, device_id, values, timezone, now, *, settings_generation=None):
         local = now.astimezone(ZoneInfo(timezone)).date()
@@ -580,7 +613,7 @@ class WasteService:
         def update(current):
             profile = current.get("profile", {})
             drafts = current.get("setupByDevice", {})
-            if setup and drafts.get(setup[0], {}).get("provider") != setup[1]:
+            if setup and drafts.get(setup[0]) != setup[1]:
                 raise ValueError("This setup screen changed. Choose your provider again.")
             changed_address = bool(config or profile.get("providerConfig")) or (
                 profile.get("premCode") != getattr(schedule, "prem_code", None)

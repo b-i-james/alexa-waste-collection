@@ -51,8 +51,14 @@ class SetupAddressTests(unittest.TestCase):
                          {"address": "123 Main St, Pittsburgh, PA, 15222"})
         for provider in ("seattle-public-utilities", "city-of-san-antonio", "city-of-tallahassee"):
             self.assertEqual(setup_address.provider_values(provider, address), {"address": "123 Main St"})
-        with self.assertRaises(ValueError):
-            setup_address.provider_values("city-of-pittsburgh", address | {"zip": "15222-1234"})
+        self.assertEqual(setup_address.provider_values("city-of-pittsburgh", address | {"zip": "15222-1234"}),
+                         {"house_number": "123", "street_name": "Main St", "zipcode": "15222"})
+
+    def test_nyc_matches_borough_names_and_manual_address_needs_zip(self):
+        self.assertEqual(setup_address.local_providers({"city": "Brooklyn", "region": "NY"}, lambda p: True),
+                         ["new-york-city"])
+        with self.assertRaisesRegex(ValueError, "ZIP code"):
+            setup_address.manual_address({"setupStreet": "12 Main St", "setupCity": "New York", "setupState": "NY"})
 
 
 if __name__ == "__main__":

@@ -14,6 +14,12 @@ _STATES.update({code.casefold(): code for code in us_setup.REGIONS})
 # alias and its state; a state alone is never used to choose a provider.
 _CITY_PROVIDERS = {
     ("new york", "NY"): {"new-york-city"},
+    ("manhattan", "NY"): {"new-york-city"},
+    ("brooklyn", "NY"): {"new-york-city"},
+    ("bronx", "NY"): {"new-york-city"},
+    ("the bronx", "NY"): {"new-york-city"},
+    ("queens", "NY"): {"new-york-city"},
+    ("staten island", "NY"): {"new-york-city"},
     ("pittsburgh", "PA"): {"city-of-pittsburgh"},
     ("san antonio", "TX"): {"city-of-san-antonio"},
     ("tallahassee", "FL"): {"city-of-tallahassee"},
@@ -71,15 +77,14 @@ def _normalize(street, city, region, zipcode, country="US"):
     if not code:
         raise ValueError("Please enter a valid U.S. state or territory.")
     zipcode = _text(zipcode, 16)
-    if zipcode:
-        match = re.fullmatch(r"(\d{5})(?:[- ]?(\d{4}))?", zipcode)
-        if not match:
-            raise ValueError("Please enter a valid ZIP code.")
-        zipcode = match.group(1) + ("-" + match.group(2) if match.group(2) else "")
+    match = re.fullmatch(r"([0-9]{5})(?:[- ]?([0-9]{4}))?", zipcode)
+    if not match:
+        raise ValueError("Please enter a five-digit ZIP code or ZIP+4.")
+    zipcode = match.group(1) + ("-" + match.group(2) if match.group(2) else "")
     street = _text(street)
     city = _text(city)
     if not street or not city:
-        raise ValueError("Please enter a street address, city, state, and ZIP code if available.")
+        raise ValueError("Please enter a street address, city, state, and ZIP code.")
     return {"street": street, "city": city, "region": code, "zip": zipcode}
 
 
@@ -87,8 +92,8 @@ def manual_address(components):
     """Read the four APL setup capture values and return normalized U.S. data."""
     if not isinstance(components, dict):
         raise ValueError("Please enter a complete U.S. address.")
-    return _normalize(*( _component(components, key) for key in
-                         ("setupStreet", "setupCity", "setupState", "setupZip")))
+    names = ("setupStreet", "setupCity", "setupState", "setupZip")
+    return _normalize(*(_component(components, key) for key in names))
 
 
 def alexa_address(address):
@@ -146,7 +151,7 @@ def provider_values(provider, address):
         return {"address": ", ".join(x for x in (street, city, region, zipcode) if x)}
     if provider == "city-of-pittsburgh":
         match = re.fullmatch(r"\s*(\d{1,8}[A-Za-z]?)\s+(.+?)\s*", street)
-        if not match or not zipcode or "-" in zipcode:
-            raise ValueError("Please enter the street number, street name, and five-digit ZIP code.")
-        return {"house_number": match.group(1), "street_name": match.group(2), "zipcode": zipcode}
+        if not match:
+            raise ValueError("For Pittsburgh, enter the house number first, followed by the street name.")
+        return {"house_number": match.group(1), "street_name": match.group(2), "zipcode": zipcode[:5]}
     return {}
