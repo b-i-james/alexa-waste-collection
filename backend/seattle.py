@@ -26,6 +26,7 @@ MAX_CALENDAR_ROWS = 1_000
 CALENDAR_PAST_DAYS = 366
 CALENDAR_FUTURE_DAYS = 366 * 3
 MAX_PREM_CODE_LENGTH = 64
+MAX_ADDRESS_LENGTH = 160
 
 
 class _RejectRedirects(HTTPRedirectHandler):
@@ -170,7 +171,8 @@ def get_collections(
     """
     try:
         if prem_code is None:
-            if not isinstance(address, str) or not address.strip():
+            if (not isinstance(address, str) or len(address) > MAX_ADDRESS_LENGTH
+                    or not address.strip()):
                 raise ValueError("address required")
             resolved = _resolve_prem_code(address.strip(), opener=opener)
         else:

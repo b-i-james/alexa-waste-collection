@@ -107,6 +107,25 @@ class SeattleTests(unittest.TestCase):
             with self.subTest(pickup_date=pickup_date, usual_weekday=usual_weekday):
                 self.assertEqual(seattle._holiday_for_pickup(pickup_date, usual_weekday), expected)
 
+    def test_rejects_raw_addresses_over_160_characters_before_provider_call(self):
+        for address in ("x" * 161, " " * 160 + "x"):
+            with self.subTest(address=address), patch.object(seattle, "_resolve_prem_code") as resolve:
+                with self.assertRaisesRegex(seattle.SeattleProviderError, "Seattle collection service returned invalid data") as raised:
+                    seattle.get_collections(address)
+                resolve.assert_not_called()
+                self.assertNotIn(address, str(raised.exception))
+
+    def test_accepts_160_character_raw_address_and_trims_whitespace(self):
+        bodies = provider_responses()
+        requests = []
+
+        def opener(request, timeout):
+            requests.append(request)
+            return StubResponse(bodies.pop(0))
+
+        seattle.get_collections(" " + "x" * 158 + " ", opener=opener)
+        self.assertEqual(json.loads(requests[0].data)["address"]["addressLine1"], "x" * 158)
+
     def test_rejects_ambiguous_address_before_fetching_a_calendar(self):
         reply = response({"address": [{"premCode": "one"}, {"premCode": "two"}]})
         calls = []
