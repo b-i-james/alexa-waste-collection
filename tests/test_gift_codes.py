@@ -3,11 +3,9 @@ import hmac
 import unittest
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
+from importlib.util import find_spec
 from types import SimpleNamespace
 from unittest.mock import Mock
-
-import boto3
-from botocore.exceptions import ClientError
 
 from backend.service import WasteService, paid
 from backend.store import DynamoStore
@@ -16,6 +14,12 @@ NOW = datetime(2026, 12, 11, tzinfo=timezone.utc)
 CODE = '01234567'
 SECRET = 'ab' * 32
 KEY = 'gift-code#' + hmac.new(bytes.fromhex(SECRET), CODE.encode(), hashlib.sha256).hexdigest()
+
+
+class ClientError(Exception):
+    def __init__(self, response, operation):
+        super().__init__(operation)
+        self.response = response
 
 
 class MemoryStore:
@@ -125,7 +129,10 @@ class GiftTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, '^Could not redeem the code'):
             self.app.redeem_code('user', CODE, NOW)
 
+    @unittest.skipUnless(find_spec("boto3"), "optional boto3 wire serialization check")
     def test_resource_client_serializes_native_transaction_values(self):
+        import boto3
+
         resource = boto3.resource('dynamodb', region_name='us-east-1', aws_access_key_id='x', aws_secret_access_key='x')
         table = resource.Table('gift-test')
         captured = {}
