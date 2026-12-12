@@ -1,0 +1,138 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Durable state and silent refresh for the Alexa Waste Collection development skill.
+Parameters:
+  SchedulerFunctionArn:
+    Type: String
+    Description: ARN of the dedicated scheduler Lambda in this account and region.
+  SchedulerRoleArn:
+    Type: String
+    Description: ARN of the dedicated Scheduler role allowed to invoke this Lambda.
+  ProviderConfigRoleName:
+    Type: String
+    Default: ''
+    Description: Optional existing Lambda execution role name for encrypted provider configuration.
+  SchedulerProviderConfigRoleName:
+    Type: String
+    Default: ''
+    Description: Optional scheduler Lambda execution role name for decrypting provider configuration.
+  EnableRefresh:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+    Description: Enable both schedules only after the scheduler handler and state table are ready.
+Conditions:
+  RefreshEnabled: !Equals [!Ref EnableRefresh, 'true']
+  AlexaProviderConfigEnabled: !Not [!Equals [!Ref ProviderConfigRoleName, '']]
+  SchedulerProviderConfigEnabled: !Not [!Equals [!Ref SchedulerProviderConfigRoleName, '']]
+  ProviderConfigEnabled: !Or [!Condition AlexaProviderConfigEnabled, !Condition SchedulerProviderConfigEnabled]
+Resources:
+  ProviderConfigKey:
+    Type: AWS::KMS::Key
+    Condition: ProviderConfigEnabled
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: Encrypt provider lookup configuration for household profiles
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: EnableAccountIAMPolicies
+            Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:root'
+            Action: 'kms:*'
+            Resource: '*'
+  ProviderConfigKeyAccess:
+    Type: AWS::IAM::Policy
+    Condition: AlexaProviderConfigEnabled
+    Properties:
+      PolicyName: !Sub '${AWS::StackName}-provider-config-key'
+      Roles: [!Ref ProviderConfigRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: ['kms:Encrypt']
+            Resource: !GetAtt ProviderConfigKey.Arn
+            Condition:
+              StringEquals:
+                'kms:EncryptionContext:application': alexa-waste-collection
+  SchedulerProviderConfigKeyAccess:
+    Type: AWS::IAM::Policy
+    Condition: SchedulerProviderConfigEnabled
+    Properties:
+      PolicyName: !Sub '${AWS::StackName}-scheduler-provider-config-key'
+      Roles: [!Ref SchedulerProviderConfigRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: ['kms:Decrypt']
+            Resource: !GetAtt ProviderConfigKey.Arn
+            Condition:
+              StringEquals:
+                'kms:EncryptionContext:application': alexa-waste-collection
+  Profiles:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub '${AWS::StackName}-profiles'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+      SSESpecification:
+        SSEEnabled: true
+  SchedulerGroup:
+    Type: AWS::Scheduler::ScheduleGroup
+    Properties:
+      Name: !Sub '${AWS::StackName}-refresh'
+  WidgetRefresh:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: refresh-widget
+      GroupName: !Ref SchedulerGroup
+      ScheduleExpression: rate(1 minute)
+      State: !If [RefreshEnabled, ENABLED, DISABLED]
+      FlexibleTimeWindow:
+        Mode: 'OFF'
+      Target:
+        Arn: !Ref SchedulerFunctionArn
+        RoleArn: !Ref SchedulerRoleArn
+        Input: '{"action":"refresh-waste-reminders"}'
+        RetryPolicy:
+          MaximumRetryAttempts: 0
+          MaximumEventAgeInSeconds: 60
+  CalendarRefresh:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: refresh-calendars
+      GroupName: !Ref SchedulerGroup
+      ScheduleExpression: rate(1 minute)
+      State: !If [RefreshEnabled, ENABLED, DISABLED]
+      FlexibleTimeWindow:
+        Mode: 'OFF'
+      Target:
+        Arn: !Ref SchedulerFunctionArn
+        RoleArn: !Ref SchedulerRoleArn
+        Input: '{"action":"refresh-waste-calendars"}'
+        RetryPolicy:
+          MaximumRetryAttempts: 0
+          MaximumEventAgeInSeconds: 60
+Outputs:
+  ProviderConfigKeyArn:
+    Condition: ProviderConfigEnabled
+    Value: !GetAtt ProviderConfigKey.Arn
+  TableName:
+    Value: !Ref Profiles
+  ScheduleGroupName:
+    Value: !Ref SchedulerGroup
+  ScheduleName:
+    Value: !Ref WidgetRefresh
+  CalendarScheduleName:
+    Value: !Ref CalendarRefresh

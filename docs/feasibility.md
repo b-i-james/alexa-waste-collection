@@ -1,6 +1,6 @@
 # Alexa widget feasibility
 
-Checked December 10, 2026. The initial scope is a visual-only development widget and an optional minimal Lambda for testing completion. The device test determines whether the full backend is worth building.
+Initial proof-of-concept research checked December 10, 2026. [Pickup settings and deployment](next-pickup.md) documents the subsequent changes, including the hosted free tier’s 9 a.m. default. The initial scope is a visual-only development widget and an optional minimal Lambda for testing completion. The device test determines whether the full backend is worth building.
 
 ## What the platform supports
 

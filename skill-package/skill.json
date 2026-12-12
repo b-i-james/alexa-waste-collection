@@ -4,15 +4,23 @@
     "publishingInformation": {
       "locales": {
         "en-US": {
-          "name": "Waste Collection Widget PoC",
-          "summary": "A visual waste collection widget prototype.",
-          "description": "A development prototype for silent waste collection reminders on Echo Show.",
-          "examplePhrases": ["Alexa, open waste collection"]
+          "name": "Garbage Day",
+          "summary": "See which bins go out next with silent pickup reminders on compatible Echo Show devices.",
+          "description": "See your next trash, recycling, or food and yard waste pickup on a compatible Echo Show. Garbage Day shows which bins are due, displays a silent reminder when it is time to take them out, and lets you tap Mark done.\n\nAutomatic schedules are available for supported US providers and eligible addresses. For any US location, you can create a free manual schedule with weekly or every-other-week pickups. Manual schedules repeat the dates you enter and require edits for holiday changes.\n\nTo get started, say ‘Alexa, open Garbage Day’ on your Echo Show or open Garbage Day in the Widget Gallery. Choose your collection schedule in Settings.",
+          "examplePhrases": [
+            "Alexa, open Garbage Day",
+            "Alexa, ask Garbage Day to set up collection service",
+            "Alexa, ask Garbage Day to check the collection reminder"
+          ],
+          "keywords": ["trash", "recycling", "garbage", "pickup calendar", "yard waste"],
+          "smallIconUri": "https://b-i-james.github.io/alexa-waste-collection/store-assets/skill-icon-108.png",
+          "largeIconUri": "https://b-i-james.github.io/alexa-waste-collection/store-assets/skill-icon-512.png"
         }
       },
       "isAvailableWorldwide": false,
       "distributionCountries": ["US"],
-      "testingInstructions": "Development prototype using synthetic states. Install and test the widget on an Echo Show."
+      "category": "CALENDARS_AND_REMINDERS",
+      "testingInstructions": "On an en-US Echo Show with widgets, add Garbage Day and say ‘Alexa, open Garbage Day’ or tap the gear. Choose United States, then Create a manual schedule. Use weekly trash for today (before 9 a.m. local) or tomorrow (after 9 a.m.). Verify the date, bins, silent reminder and Mark done. Try Help, manual setup with address permission denied, and Delete all Garbage Day data. Test automatic setup with an eligible provider and address."
     },
     "apis": {
       "custom": {
@@ -24,9 +32,17 @@
         ]
       }
     },
+    "events": {"subscriptions": [{"eventName": "SKILL_ENABLED"}, {"eventName": "SKILL_DISABLED"}]},
+    "permissions": [{"name": "alexa::devices:all:address:full:read"}],
     "privacyAndCompliance": {
+      "locales": {
+        "en-US": {
+          "privacyPolicyUrl": "https://b-i-james.github.io/alexa-waste-collection/privacy/",
+          "termsOfUseUrl": "https://b-i-james.github.io/alexa-waste-collection/terms/"
+        }
+      },
       "allowsPurchases": false,
-      "usesPersonalInfo": false,
+      "usesPersonalInfo": true,
       "isChildDirected": false,
       "isExportCompliant": true,
       "containsAds": false

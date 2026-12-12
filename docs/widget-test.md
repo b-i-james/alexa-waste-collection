@@ -1,4 +1,6 @@
-# Test the widget on an Echo Show
+# Test the original widget prototype on an Echo Show
+
+Use the original [version 1.0.0 widget package](https://github.com/b-i-james/alexa-waste-collection/tree/04a9f07) on a separate development skill with `WASTE_TABLE_NAME` unset for these manual tests. For the registered-device and scheduled pickup version, see [pickup settings and device acceptance](next-pickup.md). Its operator pairing requires an independently verified user and device identity in a private file; the window cannot bind an arbitrary first device.
 
 ## Create a development skill
 

@@ -1,0 +1,1151 @@
+{
+  "type": "APL",
+  "version": "1.9",
+  "theme": "dark",
+  "layouts": {
+    "Action": {
+      "parameters": [
+        "label",
+        "eventArguments",
+        {
+          "name": "components",
+          "default": []
+        },
+        {
+          "name": "pendingLabel",
+          "default": "Updating…"
+        }
+      ],
+      "item": {
+        "type": "TouchWrapper",
+        "height": "64dp",
+        "bind": [
+          {
+            "name": "ActionKey",
+            "value": "${eventArguments[0] == 'settings:setup-select' ? eventArguments[0] + '/' + eventArguments[2] : eventArguments[0]}"
+          }
+        ],
+        "accessibilityLabel": "${PendingSettingsAction == ActionKey ? pendingLabel : label}",
+        "role": "button",
+        "disabled": "${PendingSettingsAction != ''}",
+        "onPress": [
+          {
+            "type": "SetValue",
+            "componentId": "settingsForm",
+            "property": "PendingSettingsAction",
+            "value": "${ActionKey}"
+          },
+          {
+            "type": "Sequential",
+            "sequencer": "settingsRetry",
+            "commands": [
+              {
+                "type": "SetValue",
+                "delay": 10000,
+                "componentId": "settingsForm",
+                "property": "PendingSettingsAction",
+                "value": ""
+              }
+            ]
+          },
+          {
+            "type": "SendEvent",
+            "arguments": "${eventArguments}",
+            "components": "${components}"
+          }
+        ],
+        "item": {
+          "type": "Frame",
+          "backgroundColor": "#BCEFCF",
+          "borderRadius": "8dp",
+          "height": "100%",
+          "item": {
+            "type": "Text",
+            "height": "100%",
+            "paddingLeft": "16dp",
+            "textAlignVertical": "center",
+            "text": "${PendingSettingsAction == ActionKey ? pendingLabel : label}",
+            "color": "#142620",
+            "fontSize": "18dp",
+            "paddingRight": "16dp",
+            "maxLines": 2
+          }
+        }
+      }
+    },
+    "Field": {
+      "parameters": [
+        "label",
+        "initial",
+        "hint",
+        "limit",
+        "field",
+        {
+          "name": "id",
+          "default": ""
+        },
+        "draft"
+      ],
+      "item": {
+        "type": "Container",
+        "items": [
+          {
+            "type": "Text",
+            "text": "${label}",
+            "fontSize": "18dp",
+            "color": "#F5FAF1"
+          },
+          {
+            "type": "Frame",
+            "height": "48dp",
+            "width": "100%",
+            "spacing": "6dp",
+            "borderRadius": "8dp",
+            "backgroundColor": "#213D31",
+            "borderColor": "#829E8E",
+            "borderWidth": "1dp",
+            "item": {
+              "type": "EditText",
+              "id": "${id}",
+              "text": "${initial}",
+              "hint": "${hint || ''}",
+              "hintColor": "#CEE2D4",
+              "height": "100%",
+              "width": "100%",
+              "paddingLeft": "12dp",
+              "paddingRight": "12dp",
+              "maxLength": "${limit}",
+              "accessibilityLabel": "${label}",
+              "onTextChange": {
+                "type": "SetValue",
+                "componentId": "${draft}",
+                "property": "${field}",
+                "value": "${event.source.text}"
+              },
+              "color": "#F5FAF1",
+              "fontSize": "20dp"
+            }
+          }
+        ]
+      }
+    },
+    "RedeemAction": {
+      "parameters": [
+        "label",
+        "eventArguments",
+        {
+          "name": "components",
+          "default": []
+        },
+        {
+          "name": "pendingLabel",
+          "default": "Updating…"
+        },
+        {
+          "name": "clearDraft",
+          "default": "DraftGiftCode"
+        }
+      ],
+      "item": {
+        "type": "TouchWrapper",
+        "height": "64dp",
+        "bind": [
+          {
+            "name": "ActionKey",
+            "value": "${eventArguments[0] == 'settings:setup-select' ? eventArguments[0] + '/' + eventArguments[2] : eventArguments[0]}"
+          }
+        ],
+        "accessibilityLabel": "${PendingSettingsAction == ActionKey ? pendingLabel : label}",
+        "role": "button",
+        "disabled": "${PendingSettingsAction != ''}",
+        "onPress": [
+          {
+            "type": "SetValue",
+            "componentId": "settingsForm",
+            "property": "PendingSettingsAction",
+            "value": "${ActionKey}"
+          },
+          {
+            "type": "Sequential",
+            "sequencer": "settingsRetry",
+            "commands": [
+              {
+                "type": "SetValue",
+                "delay": 10000,
+                "componentId": "settingsForm",
+                "property": "PendingSettingsAction",
+                "value": ""
+              }
+            ]
+          },
+          {
+            "type": "SendEvent",
+            "arguments": "${eventArguments}",
+            "components": "${components}"
+          },
+          {
+            "type": "SetValue",
+            "componentId": "settingsForm",
+            "property": "${clearDraft}",
+            "value": ""
+          }
+        ],
+        "item": {
+          "type": "Frame",
+          "backgroundColor": "#BCEFCF",
+          "borderRadius": "8dp",
+          "height": "100%",
+          "item": {
+            "type": "Text",
+            "height": "100%",
+            "paddingLeft": "16dp",
+            "textAlignVertical": "center",
+            "text": "${PendingSettingsAction == ActionKey ? pendingLabel : label}",
+            "color": "#142620",
+            "fontSize": "18dp",
+            "paddingRight": "16dp",
+            "maxLines": 2
+          }
+        }
+      }
+    }
+  },
+  "mainTemplate": {
+    "parameters": [
+      "settings"
+    ],
+    "items": [
+      {
+        "type": "Frame",
+        "width": "100%",
+        "height": "100%",
+        "backgroundColor": "${settings.alertOnly ? '#472019' : '#142620'}",
+        "item": {
+          "type": "Container",
+          "width": "100%",
+          "height": "100%",
+          "direction": "column",
+          "items": [
+            {
+              "type": "Container",
+              "direction": "row",
+              "width": "100%",
+              "height": "64dp",
+              "paddingLeft": "20dp",
+              "paddingRight": "20dp",
+              "alignItems": "center",
+              "justifyContent": "spaceBetween",
+              "backgroundColor": "#142620",
+              "items": [
+                {
+                  "type": "Text",
+                  "text": "Garbage Day",
+                  "fontSize": "24dp",
+                  "fontWeight": "700",
+                  "color": "#F5FAF1",
+                  "grow": 1,
+                  "shrink": 1
+                },
+                {
+                  "type": "TouchWrapper",
+                  "width": "96dp",
+                  "height": "48dp",
+                  "role": "button",
+                  "accessibilityLabel": "Close settings",
+                  "onPress": [
+                    {
+                      "type": "Finish"
+                    }
+                  ],
+                  "item": {
+                    "type": "Frame",
+                    "backgroundColor": "#BCEFCF",
+                    "borderRadius": "8dp",
+                    "height": "100%",
+                    "width": "100%",
+                    "item": {
+                      "type": "Text",
+                      "text": "Close",
+                      "fontSize": "18dp",
+                      "fontWeight": "700",
+                      "color": "#142620",
+                      "textAlign": "center",
+                      "textAlignVertical": "center",
+                      "width": "100%",
+                      "height": "100%"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "ScrollView",
+              "width": "100%",
+              "height": "0dp",
+              "grow": 1,
+              "item": {
+                "type": "Container",
+                "id": "settingsForm",
+                "paddingTop": "18dp",
+                "paddingBottom": "18dp",
+                "paddingLeft": "${viewport.width > 720 ? (viewport.width - 680) / 2 + 'dp' : '18dp'}",
+                "paddingRight": "${viewport.width > 720 ? (viewport.width - 680) / 2 + 'dp' : '18dp'}",
+                "width": "100%",
+                "bind": [
+                  {
+                    "name": "DraftAddress",
+                    "value": ""
+                  },
+                  {
+                    "name": "DraftTime",
+                    "value": "${settings.alertTime}"
+                  },
+                  {
+                    "name": "DraftDays",
+                    "value": "${settings.daysBefore}"
+                  },
+                  {
+                    "name": "DraftRoster",
+                    "value": "${settings.roster}"
+                  },
+                  {
+                    "name": "ConfirmClear",
+                    "value": false
+                  },
+                  {
+                    "name": "ConfirmErase",
+                    "value": false
+                  },
+                  {
+                    "name": "PendingSettingsAction",
+                    "value": ""
+                  },
+                  {
+                    "name": "SetupField0",
+                    "value": ""
+                  },
+                  {
+                    "name": "SetupField1",
+                    "value": ""
+                  },
+                  {
+                    "name": "SetupField2",
+                    "value": ""
+                  },
+                  {
+                    "name": "SetupField3",
+                    "value": ""
+                  },
+                  {
+                    "name": "SetupField4",
+                    "value": ""
+                  },
+                  {
+                    "name": "SetupField5",
+                    "value": ""
+                  },
+                  {
+                    "name": "SetupField6",
+                    "value": ""
+                  },
+                  {
+                    "name": "SetupField7",
+                    "value": ""
+                  },
+                  {
+                    "name": "SetupField8",
+                    "value": ""
+                  },
+                  {
+                    "name": "SetupField9",
+                    "value": ""
+                  },
+                  {
+                    "name": "SetupField10",
+                    "value": ""
+                  },
+                  {
+                    "name": "SetupField11",
+                    "value": ""
+                  },
+                  {
+                    "name": "DraftGiftCode",
+                    "value": ""
+                  }
+                ],
+                "items": [
+                  {
+                    "type": "Container",
+                    "when": "${!settings.alertOnly && settings.setupStep}",
+                    "spacing": "8dp",
+                    "items": [
+                      {
+                        "type": "Text",
+                        "text": "Set up collection service",
+                        "fontSize": "25dp",
+                        "fontWeight": "700",
+                        "color": "#F5FAF1"
+                      },
+                      {
+                        "type": "Text",
+                        "text": "${settings.setupStep == 'country' ? 'Choose your country' : settings.setupStep == 'region' ? 'Choose your state or region' : settings.setupStep == 'address' ? 'Enter your collection address' : settings.setupStep == 'provider' ? 'Choose your collection provider' : settings.setupManual ? 'Create a manual schedule' : 'Add the details your provider needs'}",
+                        "fontSize": "20dp",
+                        "color": "#F5FAF1",
+                        "spacing": "4dp"
+                      },
+                      {
+                        "type": "Text",
+                        "when": "${settings.setupStep == 'details' && settings.setupProviderLabel && !settings.setupManual}",
+                        "text": "${'Provider: ' + settings.setupProviderLabel}",
+                        "fontSize": "17dp",
+                        "color": "#BCEFCF",
+                        "spacing": "4dp"
+                      },
+                      {
+                        "type": "Text",
+                        "when": "${settings.notice}",
+                        "text": "${settings.notice}",
+                        "fontSize": "18dp",
+                        "color": "#F9CE78",
+                        "spacing": "6dp"
+                      },
+                      {
+                        "type": "Text",
+                        "when": "${settings.setupProviderNote}",
+                        "text": "${settings.setupProviderNote}",
+                        "fontSize": "17dp",
+                        "color": "#F5FAF1",
+                        "spacing": "6dp"
+                      },
+                      {
+                        "type": "Text",
+                        "when": "${settings.setupManual}",
+                        "text": "${settings.premium ? 'Enter a first pickup date for each bin you use. Weekly is the default. Use 2 for every other week. Your schedule syncs across your Shows.' : 'Enter a first pickup date for each bin you use. Weekly is the default. Use 2 for every other week. Manual schedules are free on this Show. Syncing across Shows requires the paid plan.'}",
+                        "fontSize": "17dp",
+                        "color": "#F5FAF1",
+                        "spacing": "6dp"
+                      },
+                      {
+                        "type": "Text",
+                        "when": "${settings.addressIssue && settings.setupUseDeviceAddress && settings.setupStep == 'details'}",
+                        "text": "${settings.addressIssue == 'permission' ? 'Allow Device Address for Garbage Day in the Alexa app, or type your Seattle address below.' : 'This Show has no usable Seattle address. Type your address below.'}",
+                        "fontSize": "16dp",
+                        "color": "#F9CE78",
+                        "spacing": "6dp"
+                      },
+                      {
+                        "type": "Action",
+                        "when": "${settings.setupUseDeviceAddress && settings.setupStep == 'details'}",
+                        "label": "Use Alexa device address",
+                        "pendingLabel": "Looking up address…",
+                        "eventArguments": "${['settings:setup-device', settings.setupProvider]}",
+                        "spacing": "6dp"
+                      },
+                      {
+                        "type": "Text",
+                        "when": "${settings.setupStep == 'address'}",
+                        "text": "Enter the full collection address so Garbage Day can find the service area.",
+                        "fontSize": "17dp",
+                        "color": "#F5FAF1",
+                        "spacing": "4dp"
+                      },
+                      {
+                        "type": "Text",
+                        "when": "${settings.setupStep == 'address' && (settings.setupAddressIssue || settings.addressIssue)}",
+                        "text": "${settings.setupAddressIssue || (settings.addressIssue == 'permission' ? 'Allow Device Address in the Alexa app, or enter your address below.' : settings.addressIssue == 'unsupported' ? 'The saved address is outside the United States. Enter your U.S. collection address below.' : 'Alexa doesn’t have a complete saved address for this Show. Enter your address below.')}",
+                        "fontSize": "16dp",
+                        "color": "#F9CE78",
+                        "spacing": "6dp"
+                      },
+                      {
+                        "type": "Action",
+                        "when": "${settings.setupStep == 'address' && settings.setupUseDeviceAddress}",
+                        "label": "Use Alexa saved address",
+                        "pendingLabel": "Checking saved address…",
+                        "eventArguments": [
+                          "settings:setup-address-device"
+                        ],
+                        "spacing": "4dp"
+                      },
+                      {
+                        "type": "Field",
+                        "when": "${settings.setupStep == 'address' && !environment.disallowEditText}",
+                        "label": "Street address",
+                        "hint": "Street and number",
+                        "initial": "",
+                        "limit": 120,
+                        "field": "setupStreet",
+                        "id": "setupStreet",
+                        "draft": "settingsForm",
+                        "spacing": "8dp"
+                      },
+                      {
+                        "type": "Field",
+                        "when": "${settings.setupStep == 'address' && !environment.disallowEditText}",
+                        "label": "City",
+                        "hint": "City",
+                        "initial": "",
+                        "limit": 80,
+                        "field": "setupCity",
+                        "id": "setupCity",
+                        "draft": "settingsForm",
+                        "spacing": "8dp"
+                      },
+                      {
+                        "type": "Field",
+                        "when": "${settings.setupStep == 'address' && !environment.disallowEditText}",
+                        "label": "State",
+                        "hint": "State name or abbreviation",
+                        "initial": "",
+                        "limit": 80,
+                        "field": "setupState",
+                        "id": "setupState",
+                        "draft": "settingsForm",
+                        "spacing": "8dp"
+                      },
+                      {
+                        "type": "Field",
+                        "when": "${settings.setupStep == 'address' && !environment.disallowEditText}",
+                        "label": "ZIP code",
+                        "hint": "5 digits or ZIP+4",
+                        "initial": "",
+                        "limit": 24,
+                        "field": "setupZip",
+                        "id": "setupZip",
+                        "draft": "settingsForm",
+                        "spacing": "8dp"
+                      },
+                      {
+                        "type": "Action",
+                        "when": "${settings.setupStep == 'address' && !environment.disallowEditText}",
+                        "label": "Continue",
+                        "pendingLabel": "Checking address…",
+                        "eventArguments": [
+                          "settings:setup-address"
+                        ],
+                        "components": [
+                          "setupStreet",
+                          "setupCity",
+                          "setupState",
+                          "setupZip"
+                        ],
+                        "spacing": "6dp"
+                      },
+                      {
+                        "type": "Action",
+                        "when": "${settings.setupStep == 'address'}",
+                        "label": "Create a manual schedule",
+                        "eventArguments": [
+                          "settings:setup-skip-address"
+                        ],
+                        "spacing": "4dp"
+                      },
+                      {
+                        "type": "Container",
+                        "when": "${settings.setupStep == 'country' || settings.setupStep == 'region' || settings.setupStep == 'provider'}",
+                        "data": "${settings.setupOptions || []}",
+                        "width": "100%",
+                        "items": [
+                          {
+                            "type": "Action",
+                            "label": "${data.label}",
+                            "eventArguments": "${['settings:setup-select', settings.setupStep, data.id]}",
+                            "spacing": "6dp"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "Text",
+                        "when": "${settings.setupStep == 'details' && (!settings.setupFields || settings.setupFields.length == 0)}",
+                        "text": "No additional details are needed. Save to check service.",
+                        "fontSize": "17dp",
+                        "color": "#F5FAF1",
+                        "spacing": "4dp"
+                      },
+                      {
+                        "type": "Container",
+                        "when": "${settings.setupStep == 'details' && !environment.disallowEditText}",
+                        "data": "${settings.setupFields || []}",
+                        "width": "100%",
+                        "items": [
+                          {
+                            "type": "Field",
+                            "label": "${data.required ? data.label + ' (required)' : data.label}",
+                            "hint": "${data.hint || ''}",
+                            "initial": "${data.value || ''}",
+                            "limit": 160,
+                            "field": "${'SetupField' + index}",
+                            "id": "${'setupField' + index}",
+                            "draft": "settingsForm",
+                            "spacing": "8dp"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "Text",
+                        "when": "${settings.setupStep == 'details' && environment.disallowEditText}",
+                        "text": "Finish this step on an Echo Show that supports text entry.",
+                        "fontSize": "16dp",
+                        "color": "#F9CE78",
+                        "spacing": "6dp"
+                      },
+                      {
+                        "type": "Action",
+                        "when": "${settings.setupStep == 'details' && (!environment.disallowEditText || !settings.setupFields.length)}",
+                        "label": "${settings.setupManual ? 'Save manual schedule' : 'Check collection service'}",
+                        "pendingLabel": "${settings.setupManual ? 'Saving schedule…' : 'Checking service…'}",
+                        "eventArguments": "${['settings:setup-save', settings.setupProvider]}",
+                        "components": [
+                          "setupField0",
+                          "setupField1",
+                          "setupField2",
+                          "setupField3",
+                          "setupField4",
+                          "setupField5",
+                          "setupField6",
+                          "setupField7",
+                          "setupField8",
+                          "setupField9",
+                          "setupField10",
+                          "setupField11"
+                        ],
+                        "spacing": "6dp"
+                      },
+                      {
+                        "type": "Action",
+                        "when": "${settings.setupStep != 'country'}",
+                        "label": "Back",
+                        "eventArguments": [
+                          "settings:setup-back"
+                        ],
+                        "spacing": "4dp"
+                      },
+                      {
+                        "type": "Action",
+                        "when": "${settings.addressConfigured}",
+                        "label": "Keep current provider",
+                        "eventArguments": [
+                          "settings:setup-cancel"
+                        ],
+                        "spacing": "4dp"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "Container",
+                    "when": "${!settings.alertOnly && !settings.setupStep && !settings.dataErased}",
+                    "items": [
+                      {
+                        "type": "Container",
+                        "direction": "row",
+                        "height": "56dp",
+                        "alignItems": "center",
+                        "items": [
+                          {
+                            "type": "Text",
+                            "text": "${settings.selfHosted || settings.premium ? '✓' : '🔒'}",
+                            "fontSize": "22dp",
+                            "color": "${settings.selfHosted || settings.premium ? '#BCEFCF' : '#F9CE78'}",
+                            "width": "40dp"
+                          },
+                          {
+                            "type": "Text",
+                            "text": "Sync Done status across all my devices",
+                            "fontSize": "18dp",
+                            "color": "${settings.selfHosted || settings.premium ? '#F5FAF1' : '#B7C7BD'}",
+                            "grow": 1,
+                            "accessibilityLabel": "${settings.premium ? 'Sync Done status across all my devices, on' : 'Sync Done status across all my devices, locked'}"
+                          },
+                          {
+                            "type": "Text",
+                            "when": "${settings.selfHosted && !settings.premium}",
+                            "text": "Available",
+                            "fontSize": "15dp",
+                            "color": "#BCEFCF"
+                          },
+                          {
+                            "type": "Text",
+                            "when": "${settings.premium}",
+                            "text": "On automatically",
+                            "fontSize": "16dp",
+                            "fontWeight": "700",
+                            "color": "#BCEFCF"
+                          }
+                        ],
+                        "when": "${settings.addressConfigured || settings.pickupId}"
+                      },
+                      {
+                        "type": "Action",
+                        "when": "${settings.subscriptionManageable}",
+                        "label": "Manage or cancel subscription",
+                        "pendingLabel": "Opening subscription management…",
+                        "eventArguments": [
+                          "settings:manage"
+                        ],
+                        "spacing": "4dp"
+                      },
+                      {
+                        "type": "Action",
+                        "when": "${!settings.selfHosted && !settings.premium && settings.purchaseAvailable}",
+                        "label": "See subscription offer",
+                        "pendingLabel": "Opening subscription offer…",
+                        "eventArguments": [
+                          "settings:buy"
+                        ],
+                        "spacing": "4dp"
+                      },
+                      {
+                        "type": "Container",
+                        "when": "${settings.giftCodesEnabled && !settings.alertOnly && !settings.setupStep && !settings.dataErased}",
+                        "spacing": "12dp",
+                        "items": [
+                          {
+                            "type": "Text",
+                            "text": "Redeem a code",
+                            "fontSize": "22dp",
+                            "fontWeight": "700",
+                            "color": "#F5FAF1"
+                          },
+                          {
+                            "type": "Text",
+                            "when": "${settings.complimentaryUntil}",
+                            "text": "${'Complimentary Garbage Day Plus is active through ' + settings.complimentaryUntil + '.'}",
+                            "color": "#CEE2D4",
+                            "fontSize": "16dp"
+                          },
+                          {
+                            "type": "Text",
+                            "when": "${settings.amazonSubscriber}",
+                            "text": "An Amazon paid subscription is active. Manage it through Amazon.",
+                            "color": "#CEE2D4",
+                            "fontSize": "16dp"
+                          },
+                          {
+                            "type": "Text",
+                            "when": "${environment.disallowEditText}",
+                            "text": "Enter codes on an Echo Show that supports text entry.",
+                            "color": "#CEE2D4",
+                            "fontSize": "16dp"
+                          },
+                          {
+                            "type": "Field",
+                            "when": "${!environment.disallowEditText}",
+                            "label": "Gift code",
+                            "initial": "",
+                            "hint": "XXXX-XXXX",
+                            "limit": 9,
+                            "id": "giftCodeField",
+                            "field": "DraftGiftCode",
+                            "draft": "settingsForm",
+                            "spacing": "8dp"
+                          },
+                          {
+                            "type": "RedeemAction",
+                            "when": "${!environment.disallowEditText}",
+                            "label": "Redeem a code",
+                            "eventArguments": [
+                              "settings:redeem"
+                            ],
+                            "components": [
+                              "giftCodeField"
+                            ],
+                            "pendingLabel": "Redeeming code…",
+                            "clearDraft": "DraftGiftCode",
+                            "spacing": "6dp"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "Action",
+                        "label": "Set up or change collection schedule",
+                        "eventArguments": [
+                          "settings:setup-start"
+                        ],
+                        "spacing": "6dp"
+                      },
+                      {
+                        "type": "Container",
+                        "when": "${(settings.addressConfigured || settings.pickupId) && settings.manual}",
+                        "direction": "row",
+                        "height": "48dp",
+                        "alignItems": "center",
+                        "items": [
+                          {
+                            "type": "Text",
+                            "text": "${settings.selfHosted || settings.premium ? '✓' : '🔒'}",
+                            "fontSize": "20dp",
+                            "color": "${settings.selfHosted || settings.premium ? '#BCEFCF' : '#F9CE78'}",
+                            "width": "40dp"
+                          },
+                          {
+                            "type": "Text",
+                            "text": "Sync manual schedules across all my devices",
+                            "fontSize": "17dp",
+                            "color": "${settings.selfHosted || settings.premium ? '#F5FAF1' : '#B7C7BD'}",
+                            "grow": 1
+                          },
+                          {
+                            "type": "Text",
+                            "when": "${settings.selfHosted && !settings.premium}",
+                            "text": "Available",
+                            "fontSize": "15dp",
+                            "color": "#BCEFCF"
+                          },
+                          {
+                            "type": "Text",
+                            "when": "${settings.premium}",
+                            "text": "On",
+                            "fontSize": "15dp",
+                            "fontWeight": "700",
+                            "color": "#BCEFCF"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "Text",
+                        "when": "${!settings.selfHosted && !settings.premium && settings.manual}",
+                        "text": "Premium syncs this manual schedule across your devices.",
+                        "fontSize": "15dp",
+                        "color": "#F5FAF1",
+                        "spacing": "2dp"
+                      },
+                      {
+                        "type": "Text",
+                        "text": "Collection address",
+                        "fontSize": "22dp",
+                        "fontWeight": "700",
+                        "color": "#F5FAF1",
+                        "when": "${settings.useSeattleAddress != false}"
+                      },
+                      {
+                        "type": "Text",
+                        "text": "Seattle only. We send the address to Seattle Public Utilities for the lookup and don't keep the full address.",
+                        "fontSize": "16dp",
+                        "color": "#F5FAF1",
+                        "spacing": "6dp",
+                        "when": "${settings.useSeattleAddress != false}"
+                      },
+                      {
+                        "type": "Text",
+                        "when": "${settings.notice && !settings.alertOnly}",
+                        "text": "${settings.notice}",
+                        "fontSize": "20dp",
+                        "spacing": "8dp",
+                        "color": "#F9CE78"
+                      },
+                      {
+                        "type": "Text",
+                        "when": "${settings.addressIssue == 'permission' && settings.useSeattleAddress != false}",
+                        "text": "In the Alexa app, go to More > Alexa Privacy > Manage Skill Permissions > Device Address. Allow Garbage Day, then reopen settings. Or type your address below.",
+                        "fontSize": "16dp",
+                        "color": "#F9CE78",
+                        "spacing": "6dp"
+                      },
+                      {
+                        "type": "Text",
+                        "when": "${settings.addressIssue == 'missing' && settings.useSeattleAddress != false}",
+                        "text": "This Show has no saved address. In the Alexa app, select Devices > this Show > Device Settings > Device Location. Or type your address below.",
+                        "fontSize": "16dp",
+                        "color": "#F9CE78",
+                        "spacing": "6dp"
+                      },
+                      {
+                        "type": "Text",
+                        "when": "${settings.addressIssue == 'unsupported' && settings.useSeattleAddress != false}",
+                        "text": "The Alexa device address is outside Seattle, US. Type a Seattle street address below to check collection service.",
+                        "fontSize": "16dp",
+                        "color": "#F9CE78",
+                        "spacing": "6dp"
+                      },
+                      {
+                        "type": "Text",
+                        "text": "To use the Echo's saved address, allow Device Address for Garbage Day in the Alexa app. You can also type your address below.",
+                        "fontSize": "16dp",
+                        "color": "#F5FAF1",
+                        "spacing": "8dp",
+                        "when": "${settings.addressIssue != 'permission' && settings.useSeattleAddress != false}"
+                      },
+                      {
+                        "type": "Action",
+                        "label": "Use Alexa device address",
+                        "pendingLabel": "Looking up address…",
+                        "eventArguments": [
+                          "settings:device"
+                        ],
+                        "when": "${settings.useSeattleAddress != false}",
+                        "spacing": "4dp"
+                      },
+                      {
+                        "when": "${settings.useSeattleAddress != false}",
+                        "type": "Field",
+                        "label": "Seattle street address",
+                        "hint": "Street number and name",
+                        "initial": "",
+                        "limit": 160,
+                        "field": "DraftAddress",
+                        "draft": "settingsForm",
+                        "spacing": "6dp"
+                      },
+                      {
+                        "type": "Text",
+                        "when": "${environment.disallowEditText && settings.useSeattleAddress != false}",
+                        "text": "If this screen cannot accept typing, use the Alexa app to set the Device Address permission, then retry.",
+                        "fontSize": "15dp",
+                        "color": "#F5FAF1",
+                        "spacing": "4dp"
+                      },
+                      {
+                        "when": "${!environment.disallowEditText && settings.useSeattleAddress != false}",
+                        "type": "Action",
+                        "label": "Look up typed address",
+                        "pendingLabel": "Looking up address…",
+                        "eventArguments": "${['settings:manual', DraftAddress]}",
+                        "spacing": "4dp"
+                      },
+                      {
+                        "when": "${!settings.premium && !settings.selfHosted && settings.pickupId}",
+                        "type": "Text",
+                        "text": "Reminds you at 9 a.m. the day before pickup.",
+                        "fontSize": "18dp",
+                        "spacing": "16dp"
+                      },
+                      {
+                        "when": "${settings.pickupId}",
+                        "type": "Container",
+                        "spacing": "20dp",
+                        "items": [
+                          {
+                            "type": "Text",
+                            "text": "Reminders and chore rotation",
+                            "fontSize": "25dp",
+                            "fontWeight": "700"
+                          },
+                          {
+                            "type": "Text",
+                            "when": "${!settings.selfHosted && !settings.premium}",
+                            "text": "🔒 Choose custom reminder times",
+                            "fontSize": "18dp",
+                            "color": "#B7C7BD",
+                            "height": "48dp",
+                            "textAlignVertical": "center"
+                          },
+                          {
+                            "type": "Text",
+                            "when": "${!settings.selfHosted && !settings.premium}",
+                            "text": "🔒 Rotate chores among household members",
+                            "fontSize": "18dp",
+                            "color": "#B7C7BD",
+                            "height": "48dp",
+                            "textAlignVertical": "center"
+                          },
+                          {
+                            "type": "Text",
+                            "when": "${!settings.selfHosted && !settings.premium}",
+                            "text": "A subscription unlocks custom timing and chore rotation.",
+                            "fontSize": "16dp",
+                            "color": "#F5FAF1",
+                            "spacing": "4dp"
+                          },
+                          {
+                            "type": "Field",
+                            "when": "${(settings.premium || settings.selfHosted) && !environment.disallowEditText}",
+                            "label": "Reminder time (24-hour HH:MM)",
+                            "initial": "${settings.alertTime}",
+                            "limit": 5,
+                            "field": "DraftTime",
+                            "draft": "settingsForm",
+                            "spacing": "8dp"
+                          },
+                          {
+                            "type": "Field",
+                            "when": "${(settings.premium || settings.selfHosted) && !environment.disallowEditText}",
+                            "label": "Days before pickup (1, 2, or 3)",
+                            "initial": "${settings.daysBefore}",
+                            "limit": 1,
+                            "field": "DraftDays",
+                            "draft": "settingsForm",
+                            "spacing": "8dp"
+                          },
+                          {
+                            "type": "Field",
+                            "when": "${(settings.premium || settings.selfHosted) && !environment.disallowEditText}",
+                            "label": "Chore names in order, separated by commas",
+                            "initial": "${settings.roster}",
+                            "limit": 1320,
+                            "field": "DraftRoster",
+                            "draft": "settingsForm",
+                            "spacing": "8dp"
+                          },
+                          {
+                            "type": "Action",
+                            "when": "${(settings.premium || settings.selfHosted) && !environment.disallowEditText}",
+                            "label": "Save reminder settings",
+                            "eventArguments": "${['settings:preferences', DraftTime, DraftDays, DraftRoster]}",
+                            "spacing": "6dp"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "TouchWrapper",
+                        "height": "48dp",
+                        "spacing": "20dp",
+                        "role": "button",
+                        "accessibilityLabel": "Clear saved settings",
+                        "display": "${ConfirmClear ? 'none' : 'normal'}",
+                        "onPress": {
+                          "type": "SetValue",
+                          "componentId": "settingsForm",
+                          "property": "ConfirmClear",
+                          "value": true
+                        },
+                        "item": {
+                          "type": "Text",
+                          "text": "Clear saved settings",
+                          "fontSize": "18dp",
+                          "textAlignVertical": "center",
+                          "height": "100%"
+                        },
+                        "when": "${settings.pickupId}"
+                      },
+                      {
+                        "type": "Container",
+                        "display": "${ConfirmClear ? 'normal' : 'none'}",
+                        "spacing": "20dp",
+                        "items": [
+                          {
+                            "type": "Text",
+                            "text": "Clear your collection address, calendar and chore names?",
+                            "fontSize": "18dp"
+                          },
+                          {
+                            "type": "Action",
+                            "label": "Confirm clear settings",
+                            "eventArguments": [
+                              "settings:clear"
+                            ],
+                            "spacing": "6dp"
+                          }
+                        ],
+                        "when": "${settings.pickupId}"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "Text",
+                    "text": "${settings.status == 'active' ? (settings.pickupActionText || (settings.recycling ? 'Take out the trash and recycling' : 'Take out the trash')) : (settings.nextPickupText || 'Garbage Day')}",
+                    "fontSize": "${settings.alertOnly ? '18vh' : '34dp'}",
+                    "fontWeight": "700",
+                    "color": "${settings.status == 'active' ? '#FFD271' : '#FFFFFF'}",
+                    "when": "${settings.alertOnly || settings.pickupId}",
+                    "spacing": "16dp"
+                  },
+                  {
+                    "type": "Text",
+                    "when": "${settings.holidayText}",
+                    "text": "${settings.holidayText}",
+                    "fontSize": "20dp"
+                  },
+                  {
+                    "type": "Text",
+                    "when": "${settings.choreName}",
+                    "text": "${'On trash duty: ' + settings.choreName}",
+                    "fontSize": "22dp"
+                  },
+                  {
+                    "when": "${settings.status == 'active'}",
+                    "type": "Action",
+                    "label": "Mark done",
+                    "eventArguments": "${['settings:done', settings.pickupId, settings.alertOnly]}",
+                    "spacing": "8dp"
+                  },
+                  {
+                    "type": "Text",
+                    "when": "${settings.notice && settings.alertOnly}",
+                    "text": "${settings.notice}",
+                    "fontSize": "20dp",
+                    "spacing": "8dp",
+                    "color": "#F9CE78"
+                  },
+                  {
+                    "type": "Text",
+                    "when": "${settings.dataErased}",
+                    "text": "${settings.notice}",
+                    "fontSize": "20dp",
+                    "color": "#F5FAF1"
+                  },
+                  {
+                    "type": "TouchWrapper",
+                    "when": "${!settings.alertOnly && !settings.dataErased}",
+                    "display": "${ConfirmErase ? 'none' : 'normal'}",
+                    "role": "button",
+                    "accessibilityLabel": "Delete all Garbage Day data",
+                    "height": "56dp",
+                    "spacing": "24dp",
+                    "disabled": "${PendingSettingsAction != ''}",
+                    "onPress": {
+                      "type": "SetValue",
+                      "componentId": "settingsForm",
+                      "property": "ConfirmErase",
+                      "value": true
+                    },
+                    "item": {
+                      "type": "Text",
+                      "height": "100%",
+                      "textAlignVertical": "center",
+                      "fontSize": "18dp",
+                      "color": "#F9CE78",
+                      "text": "Delete all Garbage Day data"
+                    }
+                  },
+                  {
+                    "type": "Container",
+                    "when": "${!settings.alertOnly && !settings.dataErased}",
+                    "display": "${ConfirmErase ? 'normal' : 'none'}",
+                    "spacing": "24dp",
+                    "items": [
+                      {
+                        "type": "Text",
+                        "text": "Delete saved addresses, schedules, and settings for every Show on this Alexa account? To start again, disable and re-enable the skill. Manage billing separately in Amazon.",
+                        "fontSize": "18dp",
+                        "color": "#F9CE78"
+                      },
+                      {
+                        "type": "Action",
+                        "label": "Confirm deletion for all Shows",
+                        "pendingLabel": "Deleting data…",
+                        "eventArguments": [
+                          "settings:erase-all"
+                        ],
+                        "spacing": "8dp"
+                      },
+                      {
+                        "type": "TouchWrapper",
+                        "role": "button",
+                        "accessibilityLabel": "Keep my data",
+                        "height": "48dp",
+                        "disabled": "${PendingSettingsAction != ''}",
+                        "onPress": {
+                          "type": "SetValue",
+                          "componentId": "settingsForm",
+                          "property": "ConfirmErase",
+                          "value": false
+                        },
+                        "item": {
+                          "type": "Text",
+                          "height": "100%",
+                          "textAlignVertical": "center",
+                          "fontSize": "18dp",
+                          "text": "Keep my data"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
