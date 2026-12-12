@@ -79,12 +79,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['create', 'seed'])
     parser.add_argument('--file', required=True, type=Path)
-    parser.add_argument('--environment', required=True, choices=['production'])
+    parser.add_argument('--environment', required=True, choices=['development', 'production'])
     parser.add_argument('--table', required=True)
     parser.add_argument('--profile', required=True)
     parser.add_argument('--region', required=True)
     args = parser.parse_args()
     try:
+        if args.environment == 'production' and any(part in ('dev', 'development', 'qa') for part in args.table.split('-')):
+            raise ValueError('production issuance requires a production table')
         if args.action == 'create':
             create_file(args.file, 100)
             print('Created private file: 100 codes')
