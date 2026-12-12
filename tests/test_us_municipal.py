@@ -79,6 +79,54 @@ class MunicipalTests(unittest.TestCase):
         self.assertEqual(len(seen), 2)
         self.assertEqual(replies, [])
 
+    def test_structured_addresses_are_rejected_before_provider_calls(self):
+        invalid_addresses = ([], ["999 Synthetic Test Ave"], {"street": "999 Synthetic Test Ave"}, 123)
+        for module in ("sanantonio_gov", "talgov_com"):
+            for address in invalid_addresses:
+                calls = []
+
+                def opener(request, timeout):
+                    calls.append(request)
+                    return Response([])
+
+                with self.subTest(module=module, address_type=type(address).__name__):
+                    with patch.object(municipal, "_local_today", return_value=date(2026, 12, 9)):
+                        with self.assertRaises(municipal.MunicipalProviderError) as raised:
+                            municipal.get_collections(
+                                module, {"address": address}, "America/Chicago", opener=opener,
+                            )
+                    self.assertEqual(calls, [])
+                    self.assertNotIn(repr(address), str(raised.exception))
+
+    def test_addresses_are_trimmed_before_query_encoding_and_length_check(self):
+        for module, expected_key in (("sanantonio_gov", "addr"), ("talgov_com", "address")):
+            calls = []
+
+            def opener(request, timeout):
+                calls.append(request)
+                if module == "sanantonio_gov":
+                    return Response([{"attributes": {"Garbage": "NO SERVICE", "Recycle": "NO SERVICE", "Organics": "NO SERVICE"}}])
+                return Response([])
+
+            with patch.object(municipal, "_local_today", return_value=date(2026, 12, 9)):
+                with self.assertRaises(municipal.MunicipalProviderError):
+                    municipal.get_collections(
+                        module, {"address": "  " + "A" * 161 + "  "}, "America/Chicago", opener=opener,
+                    )
+            self.assertEqual(calls, [])
+
+            good_calls = []
+            def good_opener(request, timeout):
+                good_calls.append(request)
+                if module == "sanantonio_gov":
+                    return Response([{"attributes": {"Garbage": "NO SERVICE", "Recycle": "NO SERVICE", "Organics": "NO SERVICE"}}])
+                if len(good_calls) == 1:
+                    return Response([{"address": "999 Synthetic Test Ave", "customernumber": "cust", "serviceid": "svc"}])
+                return Response([{"pickupmonday": "Yes"}])
+            with patch.object(municipal, "_local_today", return_value=date(2026, 12, 9)):
+                municipal.get_collections(module, {"address": "  999 Synthetic Test Ave  "}, "America/Chicago", opener=good_opener)
+            self.assertEqual(parse_qs(urlparse(good_calls[0].full_url).query)[expected_key], ["999 Synthetic Test Ave"])
+
     def test_provider_failures_are_sanitized(self):
         def opener(request, timeout):
             raise OSError("private address and upstream body")

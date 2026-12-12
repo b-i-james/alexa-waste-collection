@@ -89,9 +89,17 @@ def _merge_dates(dates: dict[date, set[str]]) -> tuple[Pickup, ...]:
     )
 
 
-def _san_antonio(address: str, today: date, *, opener=None) -> tuple[Pickup, ...]:
+def _validated_address(address: object) -> str:
+    if not isinstance(address, str):
+        raise MunicipalProviderError("Municipal collection service returned invalid data")
+    address = address.strip()
     if not address or len(address) > 160:
         raise MunicipalProviderError("Municipal collection service returned invalid data")
+    return address
+
+
+def _san_antonio(address: str, today: date, *, opener=None) -> tuple[Pickup, ...]:
+    address = _validated_address(address)
     payload = _json_get(SAN_ANTONIO_URL, {"addr": address}, opener=opener)
     if not isinstance(payload, list) or not payload or not isinstance(payload[0], dict):
         raise MunicipalProviderError("Municipal collection service returned invalid data")
@@ -116,8 +124,7 @@ def _san_antonio(address: str, today: date, *, opener=None) -> tuple[Pickup, ...
 
 
 def _tallahassee(address: str, today: date, *, opener=None) -> tuple[Pickup, ...]:
-    if not address or len(address) > 160:
-        raise MunicipalProviderError("Municipal collection service returned invalid data")
+    address = _validated_address(address)
     suggestions = _json_get(TALLAHASSEE_ADDRESS_URL, {"address": address}, opener=opener)
     if not isinstance(suggestions, list):
         raise MunicipalProviderError("Municipal collection service returned invalid data")
