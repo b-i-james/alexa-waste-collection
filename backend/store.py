@@ -34,6 +34,36 @@ class DynamoStore:
             raise
         return True
 
+    def redeem_gift(self, snapshot: dict, code_key: str, until: str) -> bool:
+        revision = snapshot["revision"]
+        names = {"#id": "userId"}
+        household = {"TableName": self.table.name,
+                     "Item": snapshot | {"complimentaryUntil": until, "revision": revision + 1},
+                     "ExpressionAttributeNames": names}
+        if revision:
+            household["ConditionExpression"] = "attribute_exists(#id) AND #revision = :revision"
+            names["#revision"] = "revision"
+            household["ExpressionAttributeValues"] = {":revision": revision}
+        else:
+            household["ConditionExpression"] = "attribute_not_exists(#id)"
+        try:
+            self.table.meta.client.transact_write_items(TransactItems=[
+                {"Put": household},
+                {"Update": {"TableName": self.table.name, "Key": {"userId": code_key},
+                            "UpdateExpression": "SET giftState = :used",
+                            "ConditionExpression": "giftState = :available",
+                            "ExpressionAttributeValues": {":used": "used", ":available": "available"}}},
+            ])
+        except Exception as error:
+            response = getattr(error, "response", {})
+            reasons = response.get("CancellationReasons", [])
+            if (response.get("Error", {}).get("Code") == "TransactionCanceledException"
+                    and reasons and all(reason.get("Code") in ("None", "ConditionalCheckFailed") for reason in reasons)
+                    and any(reason.get("Code") == "ConditionalCheckFailed" for reason in reasons)):
+                return False
+            raise
+        return True
+
     def acquire_tick(self, now: int, phase="delivery") -> bool:
         # A refresh has a 45-second timeout. The lease keeps two asynchronous
         # deliveries from writing older states after a newer one.

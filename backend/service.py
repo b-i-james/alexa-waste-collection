@@ -3,6 +3,8 @@
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta, timezone
 import json
+import hashlib
+import re
 import logging
 from time import sleep
 from zoneinfo import ZoneInfo
@@ -35,7 +37,8 @@ def inactive(record):
 
 def paid(record, now, self_hosted=False):
     return self_hosted or bool(
-        record.get("paidUntil") and datetime.fromisoformat(record["paidUntil"]) > now
+        any(record.get(field) and datetime.fromisoformat(record[field]) > now
+            for field in ("paidUntil", "complimentaryUntil"))
     )
 
 
@@ -153,13 +156,14 @@ class WasteService:
     timezone = ZONE
 
     def __init__(self, store, send_state, *, self_hosted=False, lookup=seattle.get_collections,
-                 widget_tests=False, provider_cipher=None):
+                 widget_tests=False, provider_cipher=None, gift_codes_enabled=False):
         self.store = store
         self.send_state = send_state
         self.self_hosted = self_hosted
         self.lookup = lookup
         self.widget_tests = widget_tests
         self.provider_cipher = provider_cipher
+        self.gift_codes_enabled = gift_codes_enabled
         self.request_user = None
         self.request_time = None
         self.request_settings_generation = None
@@ -389,6 +393,33 @@ class WasteService:
     def set_entitlement(self, user_id, paid_until, *, purchasable=False):
         self.change(user_id, lambda record: record | {"paidUntil": paid_until, "purchaseAvailable": purchasable})
 
+    def redeem_code(self, user_id, code, now):
+        if not self.gift_codes_enabled:
+            raise ValueError("Gift code redemption is unavailable.")
+        if not isinstance(user_id, str) or not user_id or user_id.startswith("gift-code#"):
+            raise ValueError("Invalid household.")
+        if not isinstance(code, str) or not re.fullmatch(r"[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z\s-]{20,40}", code, flags=re.ASCII):
+            raise ValueError("Invalid gift code.")
+        canonical = re.sub(r"[\s-]", "", code).upper()
+        if not re.fullmatch(r"[0-9A-HJKMNP-TV-Z]{20}", canonical):
+            raise ValueError("Invalid gift code.")
+        key = "gift-code#" + hashlib.sha256(canonical.encode("ascii")).hexdigest()
+        until = (now.astimezone(timezone.utc) + timedelta(days=365)).isoformat()
+        generation = self.settings_generation(user_id)
+        for _ in range(3):
+            current = self.store.get(user_id)
+            if inactive(current) or (self.request_user == user_id and not self._request_allowed(current, self.request_time)):
+                raise ValueError("The household session has expired.")
+            if current.get("settingsGeneration", 0) != generation:
+                raise ValueError("Settings were cleared. Please try again.")
+            if paid(current, now):
+                raise ValueError("This household already has active Plus access.")
+            if self.store.redeem_gift(current, key, until):
+                return until
+            if self.store.get(key).get("giftState") != "available":
+                raise ValueError("This gift code is invalid or has already been used.")
+        raise RuntimeError("The household changed in another session. Try again.")
+
     def mark_done(self, user_id, device_id, pickup_id, now):
         def update(current):
             if device_id not in current.get("devices", []):
@@ -595,7 +626,7 @@ class WasteService:
                     "setupByDevice": {key: value for key, value in drafts.items() if key != device_id},
                     "sharedManualDevice": "" if shared == device_id else shared or "",
                 }
-            keep = ("userId", "revision", "devices", "paidUntil", "purchaseAvailable")
+            keep = ("userId", "revision", "devices", "paidUntil", "complimentaryUntil", "purchaseAvailable")
             if local_only:
                 keep += ("manualByDevice", "sharedManualDevice")
             return {key: current[key] for key in keep if key in current} | {
