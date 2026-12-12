@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 from backend.seattle import Pickup
 from backend import us_municipal
+from backend.http_response import read_bounded_response
 
 
 class SourceError(RuntimeError):
@@ -32,6 +33,7 @@ class Schedule:
 # This endpoint is constant, and redirects are forbidden: no user supplied URL
 # or address is ever interpreted as a destination.
 _NYC_ENDPOINT = "https://dsnypublic.nyc.gov/dsny/api/geocoder/DSNYCollection"
+TIMEOUT_SECONDS = 5
 _WEEKDAYS = {name: i for i, name in enumerate((
     "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"
 ))}
@@ -52,8 +54,8 @@ def supported(provider: str) -> bool:
 
 def _json_response(url: str):
     request = Request(url, headers={"Accept": "application/json"})
-    with build_opener(_NoRedirect()).open(request, timeout=5) as response:
-        body = response.read(1_000_001)
+    with build_opener(_NoRedirect()).open(request, timeout=TIMEOUT_SECONDS) as response:
+        body = read_bounded_response(response, 1_000_000, TIMEOUT_SECONDS)
     if len(body) > 1_000_000:
         raise ValueError("response too large")
     data = json.loads(body)

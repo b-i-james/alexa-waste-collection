@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 from types import SimpleNamespace
 
 from backend.seattle import Pickup
+from backend.http_response import read_bounded_response
 
 
 SAN_ANTONIO_URL = "https://gis.sanantonio.gov/swmd/mycollectionday/Request.aspx"
@@ -53,7 +54,7 @@ def _json_get(url: str, params: dict, *, opener=None):
         with open_request(request, timeout=TIMEOUT_SECONDS) as response:
             if getattr(response, "status", 200) != 200:
                 raise ValueError("unexpected provider status")
-            body = response.read(MAX_RESPONSE_BYTES + 1)
+            body = read_bounded_response(response, MAX_RESPONSE_BYTES, TIMEOUT_SECONDS)
             if len(body) > MAX_RESPONSE_BYTES:
                 raise ValueError("provider response too large")
         return json.loads(body)

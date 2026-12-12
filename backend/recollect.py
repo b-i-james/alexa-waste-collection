@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from urllib.parse import parse_qsl, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+from backend.http_response import read_bounded_response
 
 
 class RecollectError(RuntimeError):
@@ -20,6 +21,7 @@ _UUID = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F
 _PATH = re.compile(rf"/api/places/{_UUID}/services/[0-9]{{1,12}}/events\.en(?:-US)?\.ics")
 _CLIENT_ID = re.compile(_UUID)
 _MAX_BYTES = 1_000_000
+_TIMEOUT_SECONDS = 5
 _MAX_SUMMARY_CHARS = 512
 
 
@@ -85,8 +87,8 @@ def fetch_feed(url: str) -> bytes:
     try:
         canonical = _canonical_url(url)
         request = Request(canonical, headers={"Accept": "text/calendar"})
-        with build_opener(_NoRedirect()).open(request, timeout=5) as response:
-            body = response.read(_MAX_BYTES + 1)
+        with build_opener(_NoRedirect()).open(request, timeout=_TIMEOUT_SECONDS) as response:
+            body = read_bounded_response(response, _MAX_BYTES, _TIMEOUT_SECONDS)
         if len(body) > _MAX_BYTES:
             raise ValueError("feed too large")
         return body

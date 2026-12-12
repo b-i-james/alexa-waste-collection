@@ -16,6 +16,7 @@ from urllib.error import URLError
 from urllib.request import (
     HTTPHandler, HTTPRedirectHandler, HTTPSHandler, Request, build_opener,
 )
+from backend.http_response import read_bounded_response
 
 
 BASE_URL = "https://myutilities.seattle.gov/rest"
@@ -74,7 +75,7 @@ def _post_json(path: str, payload: dict, *, opener=None, form: bool = False, hea
     request = Request(f"{BASE_URL}/{path}", data=body, headers=request_headers)
     try:
         with (opener or _HTTPS_OPENER.open)(request, timeout=TIMEOUT_SECONDS) as response:
-            body = response.read(MAX_RESPONSE_BYTES + 1)
+            body = read_bounded_response(response, MAX_RESPONSE_BYTES, TIMEOUT_SECONDS)
             if len(body) > MAX_RESPONSE_BYTES:
                 raise ValueError("provider response too large")
             return json.loads(body)
