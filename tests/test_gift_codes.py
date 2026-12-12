@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import unittest
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
@@ -12,8 +13,9 @@ from backend.service import WasteService, paid
 from backend.store import DynamoStore
 
 NOW = datetime(2026, 12, 11, tzinfo=timezone.utc)
-CODE = '0123456789ABCDEFGHJK'
-KEY = 'gift-code#' + hashlib.sha256(CODE.encode()).hexdigest()
+CODE = '01234567'
+SECRET = 'ab' * 32
+KEY = 'gift-code#' + hmac.new(bytes.fromhex(SECRET), CODE.encode(), hashlib.sha256).hexdigest()
 
 
 class MemoryStore:
@@ -40,10 +42,10 @@ class MemoryStore:
 class GiftTests(unittest.TestCase):
     def setUp(self):
         self.store = MemoryStore()
-        self.app = WasteService(self.store, None, gift_codes_enabled=True)
+        self.app = WasteService(self.store, None, gift_codes_enabled=True, gift_code_key=SECRET)
 
     def test_redeem_and_entitlement_expiry_and_clear(self):
-        until = self.app.redeem_code('user', '0123-4567-89ab-cdef-ghjk', NOW)
+        until = self.app.redeem_code('user', '0123-4567', NOW)
         self.assertEqual(until, (NOW + timedelta(days=365)).isoformat())
         self.assertTrue(paid(self.store.get('user'), NOW))
         self.assertFalse(paid(self.store.get('user'), NOW + timedelta(days=365)))
@@ -55,7 +57,7 @@ class GiftTests(unittest.TestCase):
             self.app.redeem_code('user', CODE, NOW)
 
     def test_rejects_invalid_disabled_active_and_stale(self):
-        for code in ('0' * 19, 'O' * 20, '0' * 20 + '!', '0' * 100):
+        for code in ('0' * 7, 'O' * 8, '0' * 8 + '!', '0' * 100):
             with self.assertRaises(ValueError):
                 self.app.redeem_code('user', code, NOW)
         self.app.gift_codes_enabled = False
@@ -70,6 +72,31 @@ class GiftTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'expired'):
             self.app.redeem_code('user', CODE, NOW)
         self.assertEqual(self.store.get(KEY)['giftState'], 'available')
+
+    def test_rate_limit_persists_through_clear_and_resets(self):
+        for _ in range(5):
+            with self.assertRaisesRegex(ValueError, 'invalid or has already been used'):
+                self.app.redeem_code('user', '1111-1111', NOW)
+        self.app.clear_settings('user')
+        with self.assertRaisesRegex(ValueError, 'Too many'):
+            self.app.redeem_code('user', CODE, NOW)
+        self.assertEqual(self.store.get(KEY)['giftState'], 'available')
+        self.app.redeem_code('user', CODE, NOW + timedelta(minutes=15))
+
+    def test_invalid_key_disables_redemption(self):
+        for key in ('', 'ab' * 31, 'zz' * 32):
+            app = WasteService(self.store, None, gift_codes_enabled=True, gift_code_key=key)
+            self.assertFalse(app.gift_codes_enabled)
+            with self.assertRaisesRegex(ValueError, 'unavailable'):
+                app.redeem_code('user', CODE, NOW)
+
+    def test_entitlement_and_format_checks_do_not_consume_attempt(self):
+        with self.assertRaises(ValueError):
+            self.app.redeem_code('user', 'bad', NOW)
+        self.store.rows['user']['paidUntil'] = (NOW + timedelta(days=1)).isoformat()
+        with self.assertRaises(ValueError):
+            self.app.redeem_code('user', CODE, NOW)
+        self.assertNotIn('giftCodeAttempts', self.store.get('user'))
 
     def test_concurrent_clear_is_fenced(self):
         original = self.store.redeem_gift

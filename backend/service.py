@@ -4,6 +4,7 @@ from collections import defaultdict
 from datetime import date, datetime, time, timedelta, timezone
 import json
 import hashlib
+import hmac
 import re
 import logging
 from time import sleep
@@ -156,14 +157,15 @@ class WasteService:
     timezone = ZONE
 
     def __init__(self, store, send_state, *, self_hosted=False, lookup=seattle.get_collections,
-                 widget_tests=False, provider_cipher=None, gift_codes_enabled=False):
+                 widget_tests=False, provider_cipher=None, gift_codes_enabled=False, gift_code_key=""):
         self.store = store
         self.send_state = send_state
         self.self_hosted = self_hosted
         self.lookup = lookup
         self.widget_tests = widget_tests
         self.provider_cipher = provider_cipher
-        self.gift_codes_enabled = gift_codes_enabled
+        self._gift_code_key = bytes.fromhex(gift_code_key) if isinstance(gift_code_key, str) and re.fullmatch(r"[0-9a-fA-F]{64}", gift_code_key) else None
+        self.gift_codes_enabled = bool(gift_codes_enabled and self._gift_code_key)
         self.request_user = None
         self.request_time = None
         self.request_settings_generation = None
@@ -398,12 +400,12 @@ class WasteService:
             raise ValueError("Gift code redemption is unavailable.")
         if not isinstance(user_id, str) or not user_id or user_id.startswith("gift-code#"):
             raise ValueError("Invalid household.")
-        if not isinstance(code, str) or not re.fullmatch(r"[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z\s-]{20,40}", code, flags=re.ASCII):
+        if not isinstance(code, str) or not re.fullmatch(r"[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z\s-]{8,16}", code, flags=re.ASCII):
             raise ValueError("Invalid gift code.")
         canonical = re.sub(r"[\s-]", "", code).upper()
-        if not re.fullmatch(r"[0-9A-HJKMNP-TV-Z]{20}", canonical):
+        if not re.fullmatch(r"[0-9A-HJKMNP-TV-Z]{8}", canonical):
             raise ValueError("Invalid gift code.")
-        key = "gift-code#" + hashlib.sha256(canonical.encode("ascii")).hexdigest()
+        key = "gift-code#" + hmac.new(self._gift_code_key, canonical.encode("ascii"), hashlib.sha256).hexdigest()
         until = (now.astimezone(timezone.utc) + timedelta(days=365)).isoformat()
         def store_call(method, *args):
             try:
@@ -416,7 +418,8 @@ class WasteService:
             generation = self.request_settings_generation
         else:
             generation = store_call(self.store.get, user_id).get("settingsGeneration", 0)
-        for _ in range(3):
+        attempt_recorded = False
+        for _ in range(6):
             current = store_call(self.store.get, user_id)
             if inactive(current) or (self.request_user == user_id and not self._request_allowed(current, self.request_time)):
                 raise ValueError("The household session has expired.")
@@ -424,6 +427,18 @@ class WasteService:
                 raise ValueError("Settings were cleared. Please try again.")
             if paid(current, now):
                 raise ValueError("This household already has active Plus access.")
+            if not attempt_recorded:
+                attempts = current.get("giftCodeAttempts", {})
+                expires = attempts.get("until")
+                if not expires or now >= datetime.fromisoformat(expires):
+                    attempts = {"count": 0, "until": (now.astimezone(timezone.utc) + timedelta(minutes=15)).isoformat()}
+                if attempts["count"] >= 5:
+                    raise ValueError("Too many code attempts. Please try again in 15 minutes.")
+                updated = current | {"giftCodeAttempts": attempts | {"count": attempts["count"] + 1}}
+                if not store_call(self.store.put, current, updated):
+                    continue
+                current = updated | {"revision": current["revision"] + 1}
+                attempt_recorded = True
             if store_call(self.store.redeem_gift, current, key, until):
                 return until
             if store_call(self.store.get, key).get("giftState") != "available":
@@ -636,7 +651,7 @@ class WasteService:
                     "setupByDevice": {key: value for key, value in drafts.items() if key != device_id},
                     "sharedManualDevice": "" if shared == device_id else shared or "",
                 }
-            keep = ("userId", "revision", "devices", "paidUntil", "complimentaryUntil", "purchaseAvailable")
+            keep = ("userId", "revision", "devices", "paidUntil", "complimentaryUntil", "purchaseAvailable", "giftCodeAttempts")
             if local_only:
                 keep += ("manualByDevice", "sharedManualDevice")
             return {key: current[key] for key in keep if key in current} | {
