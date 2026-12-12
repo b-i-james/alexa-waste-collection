@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
-from backend import commerce, handler, settings
+from backend import commerce, handler, service, settings
 
 
 class AlexaSetupTests(unittest.TestCase):
@@ -44,12 +44,12 @@ class AlexaSetupTests(unittest.TestCase):
         }
         request = {
             "type": handler.USER_EVENT, "token": settings.TOKEN,
-            "arguments": ["settings:redeem"], "components": {"giftCodeField": "SECRET-GIFT-CODE"},
+            "arguments": ["settings:redeem"], "components": {"giftCodeField": "ABCD-EFGH"},
         }
         result = handler.settings_event(app, request, self.system, "user", "device", self.now)
-        app.redeem_code.assert_called_once_with("user", "SECRET-GIFT-CODE", self.now)
+        app.redeem_code.assert_called_once_with("user", "ABCD-EFGH", self.now)
         self.assertNotIn("outputSpeech", result["response"])
-        self.assertNotIn("SECRET-GIFT-CODE", str(result))
+        self.assertNotIn("ABCD-EFGH", str(result))
         payload = result["response"]["directives"][0]["datasources"]["settings"]
         app.settings.assert_called_with("user", "device", self.now, "Garbage Day Plus is unlocked for one year. No subscription was started.")
         self.assertTrue(payload["premium"])
@@ -59,7 +59,7 @@ class AlexaSetupTests(unittest.TestCase):
     def test_gift_redemption_is_disabled_by_default_and_rejects_missing_code(self):
         request = {
             "type": handler.USER_EVENT, "token": settings.TOKEN,
-            "arguments": ["settings:redeem"], "components": {"giftCodeField": "SECRET"},
+            "arguments": ["settings:redeem"], "components": {"giftCodeField": "ABCD-EFGH"},
         }
         for enabled, components in ((False, request["components"]), (True, {})):
             with self.subTest(enabled=enabled), patch.object(settings, "render", wraps=settings.render):
@@ -67,7 +67,7 @@ class AlexaSetupTests(unittest.TestCase):
                 app.settings.return_value = {"status": "idle"}
                 result = handler.settings_event(app, request | {"components": components}, self.system, "user", "device", self.now)
                 app.redeem_code.assert_not_called()
-                self.assertNotIn("SECRET", str(result))
+                self.assertNotIn("ABCD-EFGH", str(result))
 
     def test_subscription_manage_action_requires_amazon_entitlement(self):
         product = "amzn1.adg.product.fixture"
@@ -79,6 +79,25 @@ class AlexaSetupTests(unittest.TestCase):
         ):
             result = handler.settings_event(app, request, self.system | {"apiAccessToken": "token"}, "user", "device", self.now)
         self.assertEqual(result["response"]["directives"][0]["type"], "Alexa.Presentation.APL.RenderDocument")
+
+    def test_settings_distinguish_complimentary_access_from_amazon_subscription(self):
+        store = Mock()
+        store.get.return_value = {"complimentaryUntil": "2027-12-10T00:00:00+00:00"}
+        app = service.WasteService(store, Mock())
+        state = {"addressConfigured": True, "status": "idle"}
+        with patch.object(service, "profile_for_device", return_value={}), patch.object(
+            service, "widget_state", return_value=state,
+        ):
+            gift = app.settings("user", "device", self.now)
+            self.assertTrue(gift["premium"])
+            self.assertFalse(gift["amazonSubscriber"])
+            self.assertEqual(gift["complimentaryUntil"], "2027-12-10T00:00:00+00:00")
+            store.get.return_value = {
+                "paidUntil": "2027-12-10T00:00:00+00:00",
+                "complimentaryUntil": "2027-12-10T00:00:00+00:00",
+            }
+            subscriber = app.settings("user", "device", self.now)
+        self.assertTrue(subscriber["amazonSubscriber"])
 
     def test_address_permission_denial_has_visual_fallback(self):
         app = Mock()

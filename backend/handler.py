@@ -91,6 +91,7 @@ def service():
         self_hosted=os.getenv("WASTE_SELF_HOSTED") == "true",
         widget_tests=os.getenv("WASTE_WIDGET_TEST_ENABLED") == "true",
         gift_codes_enabled=os.getenv("WASTE_GIFT_CODES_ENABLED") == "true",
+        gift_code_key=os.getenv("WASTE_GIFT_CODE_KEY", ""),
         provider_cipher=ProviderConfigCipher(boto3.client("kms"), provider_key) if provider_key else None,
     )
 
@@ -125,7 +126,11 @@ def complimentary_access_active(app, user_id, now):
     store = getattr(app, "store", None)
     if store is None:
         return False
-    until = store.get(user_id).get("complimentaryUntil")
+    try:
+        until = store.get(user_id).get("complimentaryUntil")
+    except Exception:
+        LOGGER.warning("Could not verify complimentary access before a purchase request.")
+        return True
     if not isinstance(until, str):
         return False
     try:
@@ -186,7 +191,11 @@ def settings_event(app, request, system, user_id, device_id, now, *, notice=""):
             if not display:
                 return speak(notice)
             data = app.settings(user_id, device_id, now, notice)
-            result = settings.render(data | {"alertOnly": False, "addressIssue": "", "purchaseAvailable": False, "subscriptionManageable": False})
+            result = settings.render(data | {
+                "alertOnly": False, "addressIssue": "",
+                "giftCodesEnabled": getattr(app, "gift_codes_enabled", False) is True,
+                "purchaseAvailable": False, "subscriptionManageable": False,
+            })
             result["response"]["outputSpeech"] = {"type": "PlainText", "text": notice}
             return result
         offer = refresh_entitlement(app, system, user_id, now)

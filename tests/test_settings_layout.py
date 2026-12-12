@@ -180,6 +180,8 @@ class SettingsLayoutTests(unittest.TestCase):
         field = next(node for node in redemption['items'] if node.get('label') == 'Gift code')
         self.assertEqual(field['type'], 'Field')
         self.assertEqual(field['field'], 'DraftGiftCode')
+        self.assertEqual(field['hint'], 'XXXX-XXXX')
+        self.assertEqual(field['limit'], 9)
         action = next(node for node in redemption['items'] if node.get('type') == 'RedeemAction')
         self.assertEqual(action['eventArguments'], ['settings:redeem'])
         self.assertEqual(action['components'], ['giftCodeField'])

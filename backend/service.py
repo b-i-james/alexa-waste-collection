@@ -663,8 +663,22 @@ class WasteService:
         record = self.store.get(user_id)
         profile = profile_for_device(record, device_id, now, self.self_hosted)
         premium = paid(record, now, self.self_hosted)
+        def active_expiry(field):
+            value = record.get(field)
+            if not isinstance(value, str):
+                return None
+            try:
+                expiry = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            except ValueError:
+                return None
+            return value if expiry.tzinfo is not None and expiry > now else None
+
+        paid_until = active_expiry("paidUntil")
+        complimentary_until = active_expiry("complimentaryUntil")
         fields = {
             "premium": premium, "notice": notice,
+            "amazonSubscriber": bool(paid_until and not self.self_hosted),
+            "complimentaryUntil": complimentary_until,
             "manual": bool(profile.get("manual")),
             "selfHosted": self.self_hosted,
             "purchaseAvailable": bool(record.get("purchaseAvailable") and not premium),
