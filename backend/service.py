@@ -405,18 +405,28 @@ class WasteService:
             raise ValueError("Invalid gift code.")
         key = "gift-code#" + hashlib.sha256(canonical.encode("ascii")).hexdigest()
         until = (now.astimezone(timezone.utc) + timedelta(days=365)).isoformat()
-        generation = self.settings_generation(user_id)
+        def store_call(method, *args):
+            try:
+                return method(*args)
+            except Exception:
+                LOGGER.warning("Gift code redemption could not reach storage.")
+                raise RuntimeError("Could not redeem the code. Please try again.") from None
+
+        if self.request_user == user_id:
+            generation = self.request_settings_generation
+        else:
+            generation = store_call(self.store.get, user_id).get("settingsGeneration", 0)
         for _ in range(3):
-            current = self.store.get(user_id)
+            current = store_call(self.store.get, user_id)
             if inactive(current) or (self.request_user == user_id and not self._request_allowed(current, self.request_time)):
                 raise ValueError("The household session has expired.")
             if current.get("settingsGeneration", 0) != generation:
                 raise ValueError("Settings were cleared. Please try again.")
             if paid(current, now):
                 raise ValueError("This household already has active Plus access.")
-            if self.store.redeem_gift(current, key, until):
+            if store_call(self.store.redeem_gift, current, key, until):
                 return until
-            if self.store.get(key).get("giftState") != "available":
+            if store_call(self.store.get, key).get("giftState") != "available":
                 raise ValueError("This gift code is invalid or has already been used.")
         raise RuntimeError("The household changed in another session. Try again.")
 

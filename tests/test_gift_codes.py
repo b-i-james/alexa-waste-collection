@@ -82,6 +82,22 @@ class GiftTests(unittest.TestCase):
             self.app.redeem_code('user', CODE, NOW)
         self.assertEqual(self.store.get(KEY)['giftState'], 'available')
 
+    def test_storage_errors_are_sanitized(self):
+        error = ClientError({'Error': {'Code': 'TransactionCanceledException',
+                                      'Message': 'sensitive backend detail'},
+                             'CancellationReasons': [{'Code': 'TransactionConflict'}]},
+                            'TransactWriteItems')
+        self.store.redeem_gift = Mock(side_effect=error)
+        with self.assertRaisesRegex(RuntimeError, r'^Could not redeem the code\. Please try again\.$') as raised:
+            self.app.redeem_code('user', CODE, NOW)
+        self.assertIsNone(raised.exception.__cause__)
+        self.assertEqual(self.store.get(KEY)['giftState'], 'available')
+
+    def test_storage_read_errors_are_sanitized(self):
+        self.store.get = Mock(side_effect=OSError('sensitive backend detail'))
+        with self.assertRaisesRegex(RuntimeError, '^Could not redeem the code'):
+            self.app.redeem_code('user', CODE, NOW)
+
     def test_resource_client_serializes_native_transaction_values(self):
         resource = boto3.resource('dynamodb', region_name='us-east-1', aws_access_key_id='x', aws_secret_access_key='x')
         table = resource.Table('gift-test')
