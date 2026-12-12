@@ -37,6 +37,23 @@ class BoundedResponseTests(unittest.TestCase):
 
 
 class HeaderDeadlineTests(unittest.TestCase):
+    def test_body_uses_remaining_budget_after_headers(self):
+        from backend.http_response import DeadlineHTTPSConnection
+
+        response = Mock(spec=http.client.HTTPResponse)
+        response.read.return_value = b"payload"
+        connection = DeadlineHTTPSConnection("example.test", timeout=5)
+        connection.sock = Mock()
+        with (
+            patch("backend.http_response._response_socket", return_value=connection.sock),
+            patch("backend.http_response.threading.Timer") as timer_class,
+            patch("backend.http_response.time.monotonic", side_effect=[10, 10, 13, 13, 13, 14]),
+            patch.object(http.client.HTTPSConnection, "getresponse", return_value=response),
+        ):
+            self.assertIs(connection.getresponse(), response)
+            self.assertEqual(read_bounded_response(response, 100, 5), b"payload")
+        self.assertEqual([call.args[0] for call in timer_class.call_args_list], [5, 2])
+
     def test_header_deadline_interrupts_socket_and_rejects_partial_response(self):
         from backend.http_response import DeadlineHTTPSConnection
 
@@ -68,6 +85,7 @@ class HeaderDeadlineTests(unittest.TestCase):
             self.assertEqual(handler.https_open(request), "response")
         self.assertIs(do_open.call_args.args[0], DeadlineHTTPSConnection)
         self.assertIs(do_open.call_args.args[1], request)
+        self.assertEqual(set(do_open.call_args.kwargs), {"context"})
 
     def test_header_error_cancels_watchdog(self):
         from backend.http_response import DeadlineHTTPSConnection

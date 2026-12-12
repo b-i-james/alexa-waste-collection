@@ -18,9 +18,7 @@ def _response_socket(response):
 
 
 @contextmanager
-def _read_deadline(transport, timeout_seconds: float, phase: str):
-    deadline = time.monotonic() + timeout_seconds
-
+def _interrupt_at(transport, deadline: float, phase: str):
     def interrupt_read():
         try:
             transport.shutdown(socket.SHUT_RDWR)
@@ -47,17 +45,22 @@ def _read_deadline(transport, timeout_seconds: float, phase: str):
 class DeadlineHTTPSConnection(http.client.HTTPSConnection):
     def getresponse(self):
         # Capture the connected TLS socket before getresponse can clear it.
-        with _read_deadline(self.sock, self.timeout, "header"):
-            return super().getresponse()
+        deadline = time.monotonic() + self.timeout
+        with _interrupt_at(self.sock, deadline, "header"):
+            response = super().getresponse()
+        response._provider_read_deadline = deadline
+        return response
 
 
 class DeadlineHTTPSHandler(HTTPSHandler):
     def https_open(self, req):
-        return self.do_open(DeadlineHTTPSConnection, req,
-                            context=self._context, check_hostname=self._check_hostname)
+        return self.do_open(DeadlineHTTPSConnection, req, context=self._context)
 
 
 def read_bounded_response(response, max_bytes: int, timeout_seconds: float) -> bytes:
-    """Read up to the size cap plus one byte within a separate body budget."""
-    with _read_deadline(_response_socket(response), timeout_seconds, "body"):
+    """Read up to the size cap plus one byte before the response deadline."""
+    deadline = time.monotonic() + timeout_seconds
+    if isinstance(response, http.client.HTTPResponse):
+        deadline = min(deadline, getattr(response, "_provider_read_deadline", deadline))
+    with _interrupt_at(_response_socket(response), deadline, "body"):
         return response.read(max_bytes + 1)
