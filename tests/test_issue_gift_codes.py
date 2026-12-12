@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import os
 from pathlib import Path
 import tempfile
@@ -41,27 +42,41 @@ class GiftIssuerTests(unittest.TestCase):
             db = FakeDynamo()
             db.timeout = True
             with self.assertRaises(TimeoutError):
-                issuer.seed(db, 'table', codes)
+                issuer.seed(db, 'table', codes, b'k' * 32)
             db.timeout = False
-            self.assertEqual(issuer.seed(db, 'table', codes), 100)
+            self.assertEqual(issuer.seed(db, 'table', codes, b'k' * 32), 100)
             self.assertEqual(len(db.rows), 100)
             for code in codes:
-                key = 'gift-code#' + hashlib.sha256(code.replace('-', '').encode('ascii')).hexdigest()
+                key = 'gift-code#' + hmac.new(b'k' * 32, code.replace('-', '').encode('ascii'), hashlib.sha256).hexdigest()
                 self.assertEqual(db.rows[key], {'userId': {'S': key}, 'giftState': {'S': 'available'}})
 
     def test_partial_or_changed_inventory_fails_closed(self):
-        codes = ['0123-4567-89AB-CDEF-GHJK', 'MNPQ-RSTV-WXYZ-0123-4567']
+        codes = ['0123-4567', 'MNPQ-RSTV']
         db = FakeDynamo()
-        key = issuer.inventory_key(codes[0])
+        key = issuer.inventory_key(codes[0], b'k' * 32)
         db.rows[key] = {'userId': {'S': key}, 'giftState': {'S': 'redeemed'}}
         with self.assertRaises(RuntimeError):
-            issuer.seed(db, 'table', codes)
+            issuer.seed(db, 'table', codes, b'k' * 32)
         self.assertEqual(len(db.rows), 1)
+
+    def test_secret_file_permissions_and_hex_validation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'key.txt'
+            path.write_text('AB' * 32 + '\n')
+            os.chmod(path, 0o600)
+            self.assertEqual(issuer.read_secret(path), bytes.fromhex('AB' * 32))
+            os.chmod(path, 0o644)
+            with self.assertRaises(ValueError):
+                issuer.read_secret(path)
+            os.chmod(path, 0o600)
+            path.write_text('bad')
+            with self.assertRaises(ValueError):
+                issuer.read_secret(path)
 
     def test_rejects_insecure_or_in_git_files(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'codes.txt'
-            path.write_text('0123-4567-89AB-CDEF-GHJK\n')
+            path.write_text('0123-4567\n')
             os.chmod(path, 0o644)
             with self.assertRaises(ValueError):
                 issuer.read_file(path)
