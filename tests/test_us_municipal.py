@@ -98,7 +98,7 @@ class MunicipalTests(unittest.TestCase):
                     self.assertEqual(calls, [])
                     self.assertNotIn(repr(address), str(raised.exception))
 
-    def test_addresses_are_trimmed_before_query_encoding_and_length_check(self):
+    def test_addresses_are_length_checked_then_trimmed_before_query_encoding(self):
         for module, expected_key in (("sanantonio_gov", "addr"), ("talgov_com", "address")):
             calls = []
 
@@ -111,7 +111,7 @@ class MunicipalTests(unittest.TestCase):
             with patch.object(municipal, "_local_today", return_value=date(2026, 12, 9)):
                 with self.assertRaises(municipal.MunicipalProviderError):
                     municipal.get_collections(
-                        module, {"address": "  " + "A" * 161 + "  "}, "America/Chicago", opener=opener,
+                        module, {"address": " " * 160 + "A"}, "America/Chicago", opener=opener,
                     )
             self.assertEqual(calls, [])
 

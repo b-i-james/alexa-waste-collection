@@ -90,10 +90,10 @@ def _merge_dates(dates: dict[date, set[str]]) -> tuple[Pickup, ...]:
 
 
 def _validated_address(address: object) -> str:
-    if not isinstance(address, str):
+    if not isinstance(address, str) or len(address) > 160:
         raise MunicipalProviderError("Municipal collection service returned invalid data")
     address = address.strip()
-    if not address or len(address) > 160:
+    if not address:
         raise MunicipalProviderError("Municipal collection service returned invalid data")
     return address
 
