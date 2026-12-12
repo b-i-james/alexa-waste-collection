@@ -69,7 +69,14 @@ def _nyc_response(address: str) -> dict:
 def _pittsburgh(values: dict) -> Schedule:
     if set(values) != {"house_number", "street_name", "zipcode"}:
         raise ValueError("invalid parameters")
-    number, street, zipcode = (str(values[key]).strip() for key in ("house_number", "street_name", "zipcode"))
+    number, street, zipcode = (values[key] for key in ("house_number", "street_name", "zipcode"))
+    if type(number) is int and 0 <= number <= 99_999_999:
+        number = str(number)
+    if type(zipcode) is int and 10_000 <= zipcode <= 99_999:
+        zipcode = str(zipcode)
+    if any(not isinstance(value, str) or len(value) > 160 for value in (number, street, zipcode)):
+        raise ValueError("invalid address")
+    number, street, zipcode = number.strip(), street.strip(), zipcode.strip()
     if (not re.fullmatch(r"[0-9]{1,8}[A-Za-z]?", number)
             or not re.fullmatch(r"[A-Za-z0-9 \'-]{1,100}", street)
             or not re.fullmatch(r"[0-9]{5}", zipcode)):
@@ -116,10 +123,13 @@ def get_collections(provider: str, values: dict, timezone: str) -> Schedule:
         if set(values) != {"address"}:
             raise ValueError("invalid parameters")
         address = values["address"]
-        if not isinstance(address, str) or not address.strip() or len(address) > 300:
+        if not isinstance(address, str) or len(address) > 300:
+            raise ValueError("invalid address")
+        address = address.strip()
+        if not address:
             raise ValueError("invalid address")
         today = datetime.now(ZoneInfo(timezone)).date()
-        data = _nyc_response(address.strip())
+        data = _nyc_response(address)
         by_date: dict[date, set[str]] = {}
         for field, stream in (("RegularCollectionSchedule", "garbage"),
                               ("RecyclingCollectionSchedule", "recycling"),

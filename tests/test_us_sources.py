@@ -1,6 +1,6 @@
 import unittest
 from datetime import date
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from backend import us_sources
 
@@ -43,6 +43,26 @@ class SourceTests(unittest.TestCase):
             with self.assertRaises(us_sources.SourceError):
                 us_sources.get_collections("pgh_st", {"house_number": "12", "street_name": "../secret", "zipcode": "15201"}, "UTC")
             request.assert_not_called()
+
+    def test_address_validation_precedes_nyc_and_pittsburgh_requests(self):
+        calls = []
+
+        class TrackedAddress(str):
+            def strip(self):
+                calls.append(True)
+                return super().strip()
+
+        structured = MagicMock(spec=list)
+        with patch.object(us_sources, "_json_response") as request:
+            with self.assertRaises(us_sources.SourceError):
+                us_sources.get_collections("nyc_gov", {"address": TrackedAddress(" " * 300 + "1 Main")}, "UTC")
+            with self.assertRaises(us_sources.SourceError):
+                us_sources.get_collections("pgh_st", {
+                    "house_number": "12", "street_name": structured, "zipcode": "15201",
+                }, "UTC")
+            request.assert_not_called()
+        self.assertEqual(calls, [])
+        structured.__str__.assert_not_called()
 
     def test_redirect_handler_refuses_cross_host_redirect(self):
         self.assertIsNone(us_sources._NoRedirect().redirect_request(None, None, 302, "", {}, "http://127.0.0.1/"))
