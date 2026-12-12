@@ -388,7 +388,7 @@
                       },
                       {
                         "type": "Text",
-                        "text": "${settings.setupStep == 'country' ? 'Choose your country' : settings.setupStep == 'region' ? 'Choose your state or region' : settings.setupStep == 'provider' ? 'Choose your collection provider' : settings.setupManual ? 'Create a manual schedule' : 'Add the details your provider needs'}",
+                        "text": "${settings.setupStep == 'country' ? 'Choose your country' : settings.setupStep == 'region' ? 'Choose your state or region' : settings.setupStep == 'address' ? 'Enter your collection address' : settings.setupStep == 'provider' ? 'Choose your collection provider' : settings.setupManual ? 'Create a manual schedule' : 'Add the details your provider needs'}",
                         "fontSize": "20dp",
                         "color": "#F5FAF1",
                         "spacing": "4dp"
@@ -411,7 +411,7 @@
                       },
                       {
                         "type": "Text",
-                        "when": "${settings.setupProviderNote}",
+                        "when": "${settings.setupStep == 'provider' && settings.setupProviderNote}",
                         "text": "${settings.setupProviderNote}",
                         "fontSize": "17dp",
                         "color": "#F5FAF1",
@@ -427,7 +427,7 @@
                       },
                       {
                         "type": "Text",
-                        "when": "${settings.addressIssue && settings.setupUseDeviceAddress}",
+                        "when": "${settings.addressIssue && settings.setupUseDeviceAddress && settings.setupStep == 'details'}",
                         "text": "${settings.addressIssue == 'permission' ? 'Allow Device Address for Garbage Day in the Alexa app, or type your Seattle address below.' : 'This Show has no usable Seattle address. Type your address below.'}",
                         "fontSize": "16dp",
                         "color": "#F9CE78",
@@ -435,15 +435,114 @@
                       },
                       {
                         "type": "Action",
-                        "when": "${settings.setupUseDeviceAddress}",
+                        "when": "${settings.setupUseDeviceAddress && settings.setupStep == 'details'}",
                         "label": "Use Alexa device address",
                         "pendingLabel": "Looking up address…",
                         "eventArguments": "${['settings:setup-device', settings.setupProvider]}",
                         "spacing": "6dp"
                       },
                       {
+                        "type": "Text",
+                        "when": "${settings.setupStep == 'address'}",
+                        "text": "Enter the full collection address so Garbage Day can find the service area.",
+                        "fontSize": "17dp",
+                        "color": "#F5FAF1",
+                        "spacing": "4dp"
+                      },
+                      {
+                        "type": "Text",
+                        "when": "${settings.setupStep == 'address' && (settings.setupAddressIssue || settings.addressIssue)}",
+                        "text": "${settings.setupAddressIssue || settings.addressIssue}",
+                        "fontSize": "16dp",
+                        "color": "#F9CE78",
+                        "spacing": "6dp"
+                      },
+                      {
+                        "type": "Action",
+                        "when": "${settings.setupStep == 'address' && settings.setupUseDeviceAddress}",
+                        "label": "Use Alexa saved address",
+                        "pendingLabel": "Checking saved address…",
+                        "eventArguments": [
+                          "settings:setup-address-device"
+                        ],
+                        "spacing": "4dp"
+                      },
+                      {
+                        "type": "Field",
+                        "when": "${settings.setupStep == 'address'}",
+                        "label": "Street address",
+                        "hint": "Street and number",
+                        "initial": "",
+                        "limit": 120,
+                        "field": "setupStreet",
+                        "id": "setupStreet",
+                        "draft": "settingsForm",
+                        "spacing": "8dp"
+                      },
+                      {
+                        "type": "Field",
+                        "when": "${settings.setupStep == 'address'}",
+                        "label": "City",
+                        "hint": "City",
+                        "initial": "",
+                        "limit": 80,
+                        "field": "setupCity",
+                        "id": "setupCity",
+                        "draft": "settingsForm",
+                        "spacing": "8dp"
+                      },
+                      {
+                        "type": "Field",
+                        "when": "${settings.setupStep == 'address'}",
+                        "label": "State or region",
+                        "hint": "State or region",
+                        "initial": "",
+                        "limit": 80,
+                        "field": "setupState",
+                        "id": "setupState",
+                        "draft": "settingsForm",
+                        "spacing": "8dp"
+                      },
+                      {
+                        "type": "Field",
+                        "when": "${settings.setupStep == 'address'}",
+                        "label": "ZIP or postal code",
+                        "hint": "ZIP or postal code",
+                        "initial": "",
+                        "limit": 24,
+                        "field": "setupZip",
+                        "id": "setupZip",
+                        "draft": "settingsForm",
+                        "spacing": "8dp"
+                      },
+                      {
+                        "type": "Action",
+                        "when": "${settings.setupStep == 'address'}",
+                        "label": "Continue",
+                        "pendingLabel": "Checking address…",
+                        "eventArguments": [
+                          "settings:setup-address"
+                        ],
+                        "components": [
+                          "setupStreet",
+                          "setupCity",
+                          "setupState",
+                          "setupZip"
+                        ],
+                        "spacing": "6dp"
+                      },
+                      {
+                        "type": "Action",
+                        "when": "${settings.setupStep == 'address'}",
+                        "label": "Create a manual schedule",
+                        "eventArguments": [
+                          "settings:setup-skip-address"
+                        ],
+                        "spacing": "4dp"
+                      },
+                      {
                         "type": "Container",
-                        "when": "${settings.setupStep != 'details'}",
+                        "when": "${settings.setupStep == 'country' || settings.setupStep == 'region' || settings.setupStep == 'provider'}",
                         "data": "${settings.setupOptions || []}",
                         "width": "100%",
                         "items": [
