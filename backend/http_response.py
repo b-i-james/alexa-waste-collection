@@ -1,56 +1,45 @@
-"""Bounded HTTP response reads with a total body deadline."""
+"""Bounded reads for municipal provider HTTP responses."""
 from __future__ import annotations
 
 import http.client
+import socket
+import threading
 import time
 
 
-_READ_CHUNK_BYTES = 64 * 1024
-
-
 def _response_socket(response):
-    """Return urllib's underlying socket when the response exposes one."""
-    fp = getattr(response, "fp", None)
-    raw = getattr(fp, "raw", None)
-    sock = getattr(raw, "_sock", None)
-    if sock is None:
-        sock = getattr(fp, "_sock", None)
-    return sock if callable(getattr(sock, "settimeout", None)) else None
+    if not isinstance(response, http.client.HTTPResponse):
+        return None
+    fp = response.fp
+    raw = getattr(fp, "raw", fp)
+    return getattr(raw, "_sock", None)
 
 
 def read_bounded_response(response, max_bytes: int, timeout_seconds: float) -> bytes:
-    """Read at most ``max_bytes + 1`` bytes before a monotonic deadline.
-
-    urllib's HTTPResponse.read1() is incremental, including for chunked bodies.
-    Before each transport read, tighten the socket timeout to the remaining
-    total deadline. The single-read fallback keeps lightweight response fakes
-    and compatible response implementations usable; urllib production
-    responses take the deadline-enforced read1 path.
-    """
+    """Read up to the size cap plus one byte within the response-body budget."""
     deadline = time.monotonic() + timeout_seconds
-    # Restrict the incremental transport path to urllib's concrete response
-    # type. Generic mocks often synthesize arbitrary attributes such as
-    # ``read1`` and ``fp.raw._sock`` without implementing their behavior.
-    read1 = getattr(response, "read1", None) if isinstance(response, http.client.HTTPResponse) else None
-    sock = _response_socket(response) if callable(read1) else None
-    if sock is None:
-        body = response.read(max_bytes + 1)
-        if time.monotonic() >= deadline:
-            raise TimeoutError("provider response body deadline exceeded")
-        return body
+    transport = _response_socket(response)
 
-    chunks = []
-    total = 0
-    while total <= max_bytes:
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            raise TimeoutError("provider response body deadline exceeded")
-        sock.settimeout(remaining)
-        chunk = read1(min(_READ_CHUNK_BYTES, max_bytes + 1 - total))
+    def interrupt_read():
+        try:
+            transport.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass  # A response that has already closed has no read to interrupt.
+
+    # A socket inactivity timeout can be reset by each incoming byte, even
+    # within http.client's parsing of a chunk header. Interrupt the transport
+    # at the deadline so the read cannot wait for another byte afterward.
+    timer = None
+    if transport is not None:
+        timer = threading.Timer(max(0, deadline - time.monotonic()), interrupt_read)
+        timer.daemon = True
+        timer.start()
+    try:
+        body = response.read(max_bytes + 1)
+    finally:
+        if timer is not None:
+            timer.cancel()
+            timer.join()
         if time.monotonic() >= deadline:
-            raise TimeoutError("provider response body deadline exceeded")
-        if not chunk:
-            break
-        chunks.append(chunk)
-        total += len(chunk)
-    return b"".join(chunks)
+            raise TimeoutError("provider response body deadline exceeded") from None
+    return body

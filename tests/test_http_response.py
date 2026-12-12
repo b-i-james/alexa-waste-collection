@@ -1,46 +1,37 @@
+import socket
 import unittest
-import http.client
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from backend.http_response import read_bounded_response
 
 
-class FakeSocket:
-    def __init__(self):
-        self.timeouts = []
-
-    def settimeout(self, value):
-        self.timeouts.append(value)
-
-
-class FakeHTTPResponse(http.client.HTTPResponse):
-    def __init__(self, clock, chunks):
-        self.clock = clock
-        self.chunks = list(chunks)
-        self.socket = FakeSocket()
-        self.fp = type("File", (), {})()
-        self.fp.raw = type("Raw", (), {"_sock": self.socket})()
-
-    def read1(self, size):
-        self.clock[0] += 1
-        return self.chunks.pop(0) if self.chunks else b""
-
-
 class BoundedResponseTests(unittest.TestCase):
-    def test_incremental_reads_use_remaining_deadline(self):
-        clock = [10.0]
-        response = FakeHTTPResponse(clock, [b"abc", b"def"])
-        with patch("backend.http_response.time.monotonic", side_effect=lambda: clock[0]):
-            body = read_bounded_response(response, 100, 5)
-        self.assertEqual(body, b"abcdef")
-        self.assertEqual(response.socket.timeouts, [5.0, 4.0, 3.0])
+    def test_body_read_requests_one_byte_beyond_size_cap(self):
+        response = Mock()
+        response.read.return_value = b"abc"
+        self.assertEqual(read_bounded_response(response, 2, 5), b"abc")
+        response.read.assert_called_once_with(3)
 
-    def test_expired_deadline_stops_body_read(self):
-        clock = [10.0]
-        response = FakeHTTPResponse(clock, [b"normal response"])
-        with patch("backend.http_response.time.monotonic", side_effect=lambda: clock[0]):
+    def test_deadline_shuts_down_blocked_transport_and_rejects_partial_body(self):
+        transport = Mock()
+        response = Mock()
+        with (
+            patch("backend.http_response._response_socket", return_value=transport),
+            patch("backend.http_response.threading.Timer") as timer_class,
+            patch("backend.http_response.time.monotonic", side_effect=[10.0, 10.0, 15.0]),
+        ):
+            def finish_interrupted_read(size):
+                timer_class.call_args.args[1]()
+                return b"partial"
+
+            response.read.side_effect = finish_interrupted_read
             with self.assertRaises(TimeoutError):
-                read_bounded_response(response, 100, 1)
+                read_bounded_response(response, 100, 5)
+        self.assertEqual(timer_class.call_args.args[0], 5.0)
+        self.assertTrue(timer_class.return_value.daemon)
+        transport.shutdown.assert_called_once_with(socket.SHUT_RDWR)
+        timer_class.return_value.cancel.assert_called_once_with()
+        timer_class.return_value.join.assert_called_once_with()
 
 
 if __name__ == "__main__":
