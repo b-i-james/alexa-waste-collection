@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 from types import SimpleNamespace
 
 from backend.seattle import Pickup
-from backend.http_response import read_bounded_response
+from backend.http_response import DeadlineHTTPSHandler, read_bounded_response
 
 
 SAN_ANTONIO_URL = "https://gis.sanantonio.gov/swmd/mycollectionday/Request.aspx"
@@ -39,7 +39,7 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
-_SAFE_OPENER = build_opener(_NoRedirect())
+_SAFE_OPENER = build_opener(DeadlineHTTPSHandler(), _NoRedirect())
 
 
 def supported(module: str) -> bool:

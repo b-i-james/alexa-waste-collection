@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import http.client
+from contextlib import contextmanager
 import socket
 import threading
 import time
+from urllib.request import HTTPSHandler
 
 
 def _response_socket(response):
@@ -15,10 +17,9 @@ def _response_socket(response):
     return getattr(raw, "_sock", None)
 
 
-def read_bounded_response(response, max_bytes: int, timeout_seconds: float) -> bytes:
-    """Read up to the size cap plus one byte within the response-body budget."""
+@contextmanager
+def _read_deadline(transport, timeout_seconds: float, phase: str):
     deadline = time.monotonic() + timeout_seconds
-    transport = _response_socket(response)
 
     def interrupt_read():
         try:
@@ -26,20 +27,37 @@ def read_bounded_response(response, max_bytes: int, timeout_seconds: float) -> b
         except OSError:
             pass  # A response that has already closed has no read to interrupt.
 
-    # A socket inactivity timeout can be reset by each incoming byte, even
-    # within http.client's parsing of a chunk header. Interrupt the transport
-    # at the deadline so the read cannot wait for another byte afterward.
+    # Inactivity timeouts restart on each byte; interrupt the underlying socket
+    # to bound even http.client's internal status and chunk-header parsing.
     timer = None
     if transport is not None:
         timer = threading.Timer(max(0, deadline - time.monotonic()), interrupt_read)
         timer.daemon = True
         timer.start()
     try:
-        body = response.read(max_bytes + 1)
+        yield
     finally:
         if timer is not None:
             timer.cancel()
             timer.join()
         if time.monotonic() >= deadline:
-            raise TimeoutError("provider response body deadline exceeded") from None
-    return body
+            raise TimeoutError(f"provider response {phase} deadline exceeded") from None
+
+
+class DeadlineHTTPSConnection(http.client.HTTPSConnection):
+    def getresponse(self):
+        # Capture the connected TLS socket before getresponse can clear it.
+        with _read_deadline(self.sock, self.timeout, "header"):
+            return super().getresponse()
+
+
+class DeadlineHTTPSHandler(HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(DeadlineHTTPSConnection, req,
+                            context=self._context, check_hostname=self._check_hostname)
+
+
+def read_bounded_response(response, max_bytes: int, timeout_seconds: float) -> bytes:
+    """Read up to the size cap plus one byte within a separate body budget."""
+    with _read_deadline(_response_socket(response), timeout_seconds, "body"):
+        return response.read(max_bytes + 1)

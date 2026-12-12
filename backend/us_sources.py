@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 
 from backend.seattle import Pickup
 from backend import us_municipal
-from backend.http_response import read_bounded_response
+from backend.http_response import DeadlineHTTPSHandler, read_bounded_response
 
 
 class SourceError(RuntimeError):
@@ -54,7 +54,7 @@ def supported(provider: str) -> bool:
 
 def _json_response(url: str):
     request = Request(url, headers={"Accept": "application/json"})
-    with build_opener(_NoRedirect()).open(request, timeout=TIMEOUT_SECONDS) as response:
+    with build_opener(DeadlineHTTPSHandler(), _NoRedirect()).open(request, timeout=TIMEOUT_SECONDS) as response:
         body = read_bounded_response(response, 1_000_000, TIMEOUT_SECONDS)
     if len(body) > 1_000_000:
         raise ValueError("response too large")

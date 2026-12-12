@@ -14,9 +14,9 @@ from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
 from urllib.error import URLError
 from urllib.request import (
-    HTTPHandler, HTTPRedirectHandler, HTTPSHandler, Request, build_opener,
+    HTTPHandler, HTTPRedirectHandler, Request, build_opener,
 )
-from backend.http_response import read_bounded_response
+from backend.http_response import DeadlineHTTPSHandler, read_bounded_response
 
 
 BASE_URL = "https://myutilities.seattle.gov/rest"
@@ -38,7 +38,7 @@ class _RejectHTTP(HTTPHandler):
         raise URLError("Seattle provider requires HTTPS")
 
 
-_HTTPS_OPENER = build_opener(_RejectHTTP(), HTTPSHandler(), _RejectRedirects())
+_HTTPS_OPENER = build_opener(_RejectHTTP(), DeadlineHTTPSHandler(), _RejectRedirects())
 _PREM_CODE = re.compile(r"[A-Za-z0-9_-]{1,64}\Z")
 
 

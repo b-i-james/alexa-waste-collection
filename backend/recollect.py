@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from urllib.parse import parse_qsl, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
-from backend.http_response import read_bounded_response
+from backend.http_response import DeadlineHTTPSHandler, read_bounded_response
 
 
 class RecollectError(RuntimeError):
@@ -87,7 +87,7 @@ def fetch_feed(url: str) -> bytes:
     try:
         canonical = _canonical_url(url)
         request = Request(canonical, headers={"Accept": "text/calendar"})
-        with build_opener(_NoRedirect()).open(request, timeout=_TIMEOUT_SECONDS) as response:
+        with build_opener(DeadlineHTTPSHandler(), _NoRedirect()).open(request, timeout=_TIMEOUT_SECONDS) as response:
             body = read_bounded_response(response, _MAX_BYTES, _TIMEOUT_SECONDS)
         if len(body) > _MAX_BYTES:
             raise ValueError("feed too large")
